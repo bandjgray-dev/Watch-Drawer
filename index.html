@@ -373,9 +373,9 @@
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Serial number</span><span id="detSerial" class="text-slate-100 text-right font-mono"></span></div>
                 </div>
                 <div id="detSpecsSection"></div>
+                <div id="detWarrantySection"></div>
                 <div id="detWearSection" class="mt-4"></div>
                 <div id="detServiceSection"></div>
-                <div id="detWarrantySection"></div>
                 <div>
                     <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</h4>
                     <p id="detDesc" class="text-sm text-slate-300 leading-relaxed bg-slate-900 p-3 rounded-2xl border border-slate-800"></p>
@@ -1481,21 +1481,19 @@
             var el = document.getElementById('detWarrantySection');
             if (!el) return;
             currentDetailDocs = (w.docs || []).slice();
-            var has = w.warrantyProvider || w.warrantyStart || w.warrantyEnd || w.warrantyNotes || currentDetailDocs.length;
-            if (!isPro() || !has) { el.innerHTML = ''; return; }
-            var st = warrantyStatus(w), rows = [];
-            if (st) rows.push(['Status', st.expired ? 'Expired' : (st.days + ' day' + (st.days === 1 ? '' : 's') + ' left'), st.expired ? 'text-slate-400' : st.soon ? 'text-amber-400' : 'text-emerald-400']);
-            if (w.warrantyProvider) rows.push(['Provider', w.warrantyProvider]);
-            if (w.warrantyStart) rows.push(['Starts', w.warrantyStart]);
-            if (w.warrantyEnd) rows.push(['Expires', w.warrantyEnd]);
-            if (w.warrantyNotes) rows.push(['Notes', w.warrantyNotes]);
-            var docs = currentDetailDocs.length ? '<div class="py-2.5"><div class="text-slate-400 text-[15px] mb-2">Documents</div><div class="flex gap-2 overflow-x-auto">' + currentDetailDocs.map(function(src, i) {
+            var head = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Warranty Information</h4>';
+            var row = function(l, v, cls) { return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + l + '</span><span class="' + (cls || 'text-slate-100') + ' text-right">' + esc(v) + '</span></div>'; };
+            if (!isPro()) {
+                el.innerHTML = head + '<div class="flex items-center justify-between gap-3 py-2.5"><span class="text-[15px] text-slate-400">Warranty dates and documents</span><button type="button" onclick="openProModal(\'Warranty info and documents\')" class="tag" style="border:0">Pro &middot; Unlock</button></div>';
+                return;
+            }
+            var st = warrantyStatus(w), rows = '';
+            rows += st ? row('Status', st.expired ? 'Expired' : (st.days + ' day' + (st.days === 1 ? '' : 's') + ' left'), st.expired ? 'text-slate-400' : st.soon ? 'text-amber-400' : 'text-emerald-400') : row('Status', 'N/A');
+            rows += row('Provider', w.warrantyProvider || 'N/A') + row('Starts', w.warrantyStart || 'N/A') + row('Expires', w.warrantyEnd || 'N/A') + row('Notes', w.warrantyNotes || 'N/A');
+            var docs = '<div class="py-2.5"><div class="text-slate-400 text-[15px] mb-2">Documents</div>' + (currentDetailDocs.length ? '<div class="flex gap-2 overflow-x-auto">' + currentDetailDocs.map(function(src, i) {
                 return '<img src="' + esc(src) + '" onclick="openDocAt(' + i + ')" class="w-24 h-24 flex-shrink-0 rounded-xl object-cover border border-slate-700 cursor-pointer" alt="Document ' + (i + 1) + '">';
-            }).join('') + '</div></div>' : '';
-            el.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Warranty Information</h4>' +
-                '<div class="divide-y divide-slate-800">' + rows.map(function(x) {
-                    return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + x[0] + '</span><span class="' + (x[2] || 'text-slate-100') + ' text-right">' + esc(x[1]) + '</span></div>';
-                }).join('') + docs + '</div>';
+            }).join('') + '</div>' : '<div class="text-[15px] text-slate-100">None added. Tap the pencil to add papers, receipts or warranty cards.</div>') + '</div>';
+            el.innerHTML = head + '<div class="divide-y divide-slate-800">' + rows + docs + '</div>';
         }
         function openDocAt(i) {
             if (!currentDetailDocs[i]) return;
