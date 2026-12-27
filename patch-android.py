@@ -86,6 +86,8 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -99,9 +101,23 @@ public class BackupFilePlugin extends Plugin {
     }
 
     private boolean write(Uri uri, String data) {
+        return write(uri, data, null);
+    }
+
+    // writes either a text string or (srcPath) the bytes of an existing file, streamed in small pieces
+    private boolean write(Uri uri, String data, String srcPath) {
         try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
             if (os == null) return false;
-            os.write(data.getBytes(StandardCharsets.UTF_8));
+            if (srcPath != null) {
+                String p = srcPath.startsWith("file:") ? Uri.parse(srcPath).getPath() : srcPath;
+                try (InputStream in = new FileInputStream(p)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                }
+            } else {
+                os.write(data.getBytes(StandardCharsets.UTF_8));
+            }
             os.flush();
             return true;
         } catch (Exception e) {
@@ -138,7 +154,8 @@ public class BackupFilePlugin extends Plugin {
     public void saveToDocuments(PluginCall call) {
         String data = call.getString("data");
         String name = call.getString("fileName", "watch-vault-backup.json");
-        if (data == null) {
+        String src = call.getString("srcPath");
+        if (data == null && src == null) {
             call.reject("No data");
             return;
         }
@@ -163,15 +180,15 @@ public class BackupFilePlugin extends Plugin {
             }
             boolean created = false;
             boolean written = false;
-            if (target != null) written = write(target, data);
+            if (target != null) written = write(target, data, src);
             if (!written) {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                values.put(MediaStore.MediaColumns.MIME_TYPE, name.endsWith(".zip") ? "application/zip" : "application/json");
                 values.put(MediaStore.MediaColumns.RELATIVE_PATH, rel);
                 target = resolver.insert(collection, values);
                 created = true;
-                written = target != null && write(target, data);
+                written = target != null && write(target, data, src);
             }
             if (!written) {
                 call.reject("Could not write the backup file");
