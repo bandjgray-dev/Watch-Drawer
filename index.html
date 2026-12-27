@@ -299,6 +299,22 @@
                 <div id="serviceList" class="space-y-2"></div>
                 </div></details>
 
+                <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Warranty &amp; documents <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400">&#9662;</span></summary>
+                <div class="px-4 pb-4 space-y-3">
+                <div id="warrantyLock" class="hidden text-center py-3"><div class="text-sm text-slate-400 mb-3">Keep warranty dates and photos of your papers, receipts and warranty cards with each watch.</div><button type="button" onclick="openProModal('Warranty info and documents')" class="h-11 px-6 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button></div>
+                <div id="warrantyFields" class="space-y-3">
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Warranty provider</label><input type="text" id="warrantyProvider" placeholder="Rolex, retailer, extended plan..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Starts</label><input type="date" id="warrantyStart" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+                    <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Expires</label><input type="date" id="warrantyEnd" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+                </div>
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Warranty notes</label><input type="text" id="warrantyNotes" placeholder="Claim number, what it covers..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Documents (photos of papers, receipts, cards)</label>
+                    <input type="file" id="docFiles" accept="image/*" multiple onchange="handleDocs(event)" class="w-full text-xs text-slate-400 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-slate-800 file:text-slate-200">
+                    <div id="docPreview" class="flex gap-2 overflow-x-auto mt-2"></div></div>
+                </div>
+                </div></details>
+
                 <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl" open><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Notes</span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
 <div>
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</label>
@@ -358,6 +374,7 @@
                 <div id="detSpecsSection"></div>
                 <div id="detWearSection" class="mt-4"></div>
                 <div id="detServiceSection"></div>
+                <div id="detWarrantySection"></div>
                 <div>
                     <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</h4>
                     <p id="detDesc" class="text-sm text-slate-300 leading-relaxed bg-slate-900 p-3 rounded-2xl border border-slate-800"></p>
@@ -379,6 +396,7 @@
                 <h3 class="text-lg font-semibold text-white">Settings</h3>
             </div>
             <div class="px-4 pt-4 space-y-4">
+                <section id="proCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4"></section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Collection value</div>
                     <div id="headerCollectionVal" class="text-3xl font-semibold text-white mt-1">$0</div>
@@ -406,8 +424,9 @@
                     <span class="tag">Wear stats</span>
                     <div class="text-xl font-semibold text-white mt-2">Most worn watches</div>
                     <div id="wearStatsSub" class="text-sm text-slate-400 mb-3"></div>
-                    <div class="seg mb-3"><button type="button" data-wr="all" onclick="setWearRange('all')">All time</button><button type="button" data-wr="365" onclick="setWearRange('365')">1 year</button><button type="button" data-wr="90" onclick="setWearRange('90')">90 days</button></div>
+                    <div id="wearStatsCtl"><div class="seg mb-3"><button type="button" data-wr="all" onclick="setWearRange('all')">All time</button><button type="button" data-wr="365" onclick="setWearRange('365')">1 year</button><button type="button" data-wr="90" onclick="setWearRange('90')">90 days</button></div>
                     <div class="seg mb-3"><button type="button" data-wv="bars" onclick="setWearView('bars')">Bars</button><button type="button" data-wv="donut" onclick="setWearView('donut')">Donut</button></div>
+                    </div>
                     <div id="wearStatsBars"></div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -420,6 +439,18 @@
                     <div id="appFooter" class="text-center text-sm text-slate-400"></div>
                 </section>
             </div>
+        </div>
+    </div>
+
+    <div id="proModal" class="hidden fixed inset-0 bg-black/70 z-[250] items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 w-full max-w-sm max-h-[90vh] overflow-y-auto">
+            <span class="tag">Watch Vault Pro</span>
+            <div id="proWhy" class="text-lg font-semibold text-white mt-2"></div>
+            <div class="text-sm text-slate-400 mb-2">Pro includes:</div>
+            <ul id="proList" class="text-[15px] text-slate-100 mb-3" style="list-style:none;padding:0;margin:0 0 12px"></ul>
+            <div class="text-xs text-slate-400 mb-3">Test build: tapping Unlock switches Pro on for this phone. No payment is taken.</div>
+            <button type="button" onclick="proBuyTest()" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] mb-2">Unlock Pro (test)</button>
+            <button type="button" onclick="closeProModal()" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px]">Not now</button>
         </div>
     </div>
 
@@ -500,6 +531,8 @@
             }) : [];
             var seenW = {};
             out.wears = Array.isArray(w.wears) ? w.wears.map(String).filter(function(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || seenW[d]) return false; seenW[d] = 1; return true; }).sort() : [];
+            out.docs = Array.isArray(w.docs) ? w.docs.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [];
+            ['warrantyProvider', 'warrantyStart', 'warrantyEnd', 'warrantyNotes'].forEach(function(k) { out[k] = w[k] == null ? '' : String(w[k]); });
             out.images = Array.isArray(w.images) ? w.images.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [];
             return out;
         }
@@ -607,7 +640,8 @@
 
         function vaultSig(w, pos, refs) {
             var core = Object.assign({}, w);
-            delete core.images;
+            delete core.images; delete core.docs;
+            core.docN = (w.docs || []).length;
             return { data: JSON.stringify(core), sig: pos + '|' + JSON.stringify(core) + '|' + refs.join(',') };
         }
 
@@ -626,6 +660,9 @@
                 watches = (all.watches || []).map(function(row, i) {
                     var w = fixCategories(JSON.parse(row.data));
                     var refs = (row.photos || []).slice();
+                    var dn = Number(w.docN) || 0; delete w.docN;
+                    var docRefs = dn ? refs.splice(refs.length - dn, dn) : [];
+                    w.docs = docRefs.map(photoUrl);
                     w.images = refs.map(photoUrl);
                     savedSig[w.id] = vaultSig(w, i, refs).sig;
                     return w;
@@ -683,6 +720,18 @@
                             refs.push(r.file);
                         } else {
                             refs.push(photoRef(u));
+                        }
+                    }
+                    var docs = w.docs || [];
+                    for (var dj = 0; dj < docs.length; dj++) {
+                        var du = docs[dj];
+                        if (/^data:image\//i.test(du)) {
+                            var dc = du.indexOf(','), dext = /^data:image\/png/i.test(du) ? 'png' : (/^data:image\/webp/i.test(du) ? 'webp' : 'jpg');
+                            var dr = await v.writePhoto({ data: du.slice(dc + 1), ext: dext });
+                            docs[dj] = photoUrl(dr.file);
+                            refs.push(dr.file);
+                        } else {
+                            refs.push(photoRef(du));
                         }
                     }
                     present[w.id] = 1;
@@ -750,6 +799,7 @@
             for (var i = 0; i < watches.length; i++) {
                 var c = Object.assign({}, watches[i]);
                 if (c.images) { var arr = []; for (var j = 0; j < c.images.length; j++) arr.push(await imgToDataUrl(c.images[j])); c.images = arr; }
+                if (c.docs) { var darr = []; for (var dk = 0; dk < c.docs.length; dk++) darr.push(await imgToDataUrl(c.docs[dk])); c.docs = darr; }
                 out.push(c);
             }
             return JSON.stringify({ watches: out, categories: allCategories, customFields: customFieldDefs }, null, 2);
@@ -761,7 +811,7 @@
         // Handle physical/browser back button on mobile to close modals instead of exiting app
         var modalHistoryPushed = false;
         function isOpen(id) { return !document.getElementById(id).classList.contains('hidden'); }
-        function anyModalOpen() { return ['pickModal', 'settingsModal', 'detailModal', 'watchModal', 'shareModal', 'lightboxModal'].some(isOpen); }
+        function anyModalOpen() { return ['pickModal', 'settingsModal', 'detailModal', 'watchModal', 'shareModal', 'lightboxModal', 'proModal'].some(isOpen); }
         function pushModalState() {
             if (!modalHistoryPushed) { history.pushState({ modal: true }, ''); modalHistoryPushed = true; }
         }
@@ -773,6 +823,7 @@
         window.addEventListener('popstate', function() {
             modalHistoryPushed = false;
             if (isOpen('lightboxModal')) closeLightbox();
+            else if (isOpen('proModal')) closeProModal();
             else if (isOpen('shareModal')) closeShareModal();
             else if (isOpen('pickModal')) closePick();
             else if (isOpen('settingsModal')) closeSettings();
@@ -782,12 +833,14 @@
         });
 
         function openModal() {
+            if (!isPro() && watches.length >= PRO_LIMIT) { openProModal('More than ' + PRO_LIMIT + ' watches'); return; }
             pushModalState();
             document.getElementById('modalTitle').innerText = 'Add Watch';
             document.getElementById('watchId').value = '';
             document.getElementById('watchForm').reset();
             currentTempImages = [];
             renderTempImagePreviews();
+            currentTempDocs = []; renderTempDocs(); renderWarrantyLock();
             renderCategoryCheckboxes([]);
             renderCustomFields({});
             currentTempService = [];
@@ -843,6 +896,7 @@
         }
 
         async function addCustomFieldPrompt() {
+            if (!proGate('Custom fields')) return;
             var name = await uiPrompt("New field name (e.g. Warranty Expiry):", "Field name");
             if (!name) return;
             name = name.trim().slice(0, 40);
@@ -868,6 +922,7 @@
         }
 
         async function addNewCategoryPrompt() {
+            if (!proGate('Custom categories')) return;
             var newCat = await uiPrompt("New category name:", "Category name");
             if (newCat && newCat.trim() !== '') {
                 var formatted = newCat.trim();
@@ -1051,6 +1106,11 @@
                 customFields: readCustomFieldValues(),
                 serviceLog: (flushServiceInputs(), currentTempService.slice()),
                 wears: (function() { var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null; return o && o.wears ? o.wears.slice() : []; })(),
+                warrantyProvider: document.getElementById('warrantyProvider').value,
+                warrantyStart: document.getElementById('warrantyStart').value,
+                warrantyEnd: document.getElementById('warrantyEnd').value,
+                warrantyNotes: document.getElementById('warrantyNotes').value,
+                docs: currentTempDocs.slice(),
                 images: currentTempImages.slice(),
                 thumb: await makeThumb(currentTempImages[0])
             };
@@ -1111,6 +1171,7 @@
             }
 
             renderDetailService(w);
+            renderDetailWarranty(w);
             renderDetailWear(w);
             var imgContainer = document.getElementById('detImagesContainer');
             if (w.images && w.images.length) {
@@ -1295,6 +1356,11 @@
 
             currentTempImages = w.images ? [...w.images] : [];
             renderTempImagePreviews();
+            document.getElementById('warrantyProvider').value = w.warrantyProvider || '';
+            document.getElementById('warrantyStart').value = w.warrantyStart || '';
+            document.getElementById('warrantyEnd').value = w.warrantyEnd || '';
+            document.getElementById('warrantyNotes').value = w.warrantyNotes || '';
+            currentTempDocs = w.docs ? [...w.docs] : []; renderTempDocs(); renderWarrantyLock();
             
             document.getElementById('modalDeleteBtn').classList.remove('hidden');
 
@@ -1376,7 +1442,63 @@
             document.querySelectorAll('#shareOptionsBox input[type=checkbox]').forEach(function(cb) { cb.checked = on; });
         }
 
+
+        // ----- warranty & documents -----
+        var currentTempDocs = [], currentDetailDocs = [];
+        function renderWarrantyLock() {
+            var lk = document.getElementById('warrantyLock'), fl = document.getElementById('warrantyFields');
+            if (!lk || !fl) return;
+            lk.classList.toggle('hidden', isPro()); fl.classList.toggle('hidden', !isPro());
+        }
+        async function handleDocs(e) {
+            var input = e.target, files = Array.from(input.files || []);
+            if (!files.length) return;
+            if (!proGate('Warranty documents')) { input.value = ''; return; }
+            var results = await Promise.all(files.map(function(f) { return new Promise(function(res) { compressImage(f, res); }); }));
+            var failed = 0;
+            results.forEach(function(x) { if (x) currentTempDocs.push(x); else failed++; });
+            input.value = '';
+            renderTempDocs();
+            if (failed) toast(failed + " file(s) couldn't be read and were skipped.");
+        }
+        function renderTempDocs() {
+            var c = document.getElementById('docPreview');
+            if (!c) return;
+            c.innerHTML = currentTempDocs.map(function(src, i) {
+                return '<div class="relative w-24 h-24 flex-shrink-0 rounded-xl overflow-hidden border border-slate-700 bg-slate-950"><img src="' + esc(src) + '" class="absolute inset-0 w-full h-full object-cover">' +
+                    '<button type="button" onclick="removeTempDoc(' + i + ')" class="absolute top-1 right-1 bg-red-600 text-white w-7 h-7 rounded-full text-base font-bold flex items-center justify-center">&times;</button></div>';
+            }).join('');
+        }
+        function removeTempDoc(i) { currentTempDocs.splice(i, 1); renderTempDocs(); }
+        function warrantyStatus(w) {
+            if (!w.warrantyEnd) return null;
+            var days = Math.round((new Date(w.warrantyEnd + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
+            return { days: days, expired: days < 0, soon: days >= 0 && days <= 60 };
+        }
+        function renderDetailWarranty(w) {
+            var el = document.getElementById('detWarrantySection');
+            if (!el) return;
+            currentDetailDocs = (w.docs || []).slice();
+            var has = w.warrantyProvider || w.warrantyStart || w.warrantyEnd || w.warrantyNotes || currentDetailDocs.length;
+            if (!has) { el.innerHTML = ''; return; }
+            var st = warrantyStatus(w), line = '';
+            if (st) line = '<div class="mb-2 text-sm font-semibold ' + (st.expired ? 'text-slate-400' : st.soon ? 'text-amber-400' : 'text-emerald-400') + '">' + (st.expired ? 'Warranty expired ' + esc(w.warrantyEnd) : 'Under warranty until ' + esc(w.warrantyEnd) + ' (' + st.days + ' day' + (st.days === 1 ? '' : 's') + ' left)') + '</div>';
+            var rows = [['Provider', w.warrantyProvider], ['Starts', w.warrantyStart], ['Notes', w.warrantyNotes]].filter(function(x) { return x[1]; }).map(function(x) {
+                return '<div class="flex justify-between gap-4 py-1.5 text-[15px]"><span class="text-slate-400">' + x[0] + '</span><span class="text-slate-100 text-right">' + esc(x[1]) + '</span></div>';
+            }).join('');
+            var docs = currentDetailDocs.length ? '<div class="flex gap-2 overflow-x-auto mt-2">' + currentDetailDocs.map(function(src, i) {
+                return '<img src="' + esc(src) + '" onclick="openDocAt(' + i + ')" class="w-24 h-24 flex-shrink-0 rounded-xl object-cover border border-slate-700 cursor-pointer" alt="Document ' + (i + 1) + '">';
+            }).join('') + '</div>' : '';
+            el.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-4">Warranty &amp; documents</h4>' + line +
+                (rows || docs ? '<div class="bg-slate-950 px-3 py-2 rounded-2xl border border-slate-800/80">' + rows + docs + '</div>' : '');
+        }
+        function openDocAt(i) {
+            if (!currentDetailDocs[i]) return;
+            lb.list = currentDetailDocs.slice(); lb.idx = i;
+            openLightbox(currentDetailDocs[i]);
+        }
         function openShareModal(id) {
+            if (!proGate('Sharing watch details')) return;
             activeShareWatchId = Number(id);
             var w = watches.find(function(item) { return item.id === Number(id); });
             if (!w) return;
@@ -1632,6 +1754,7 @@
             AppPlugin.addListener('backButton', function() {
                 if (isOpen('uiDialog')) { document.getElementById('uiDialogCancel').click(); return; }
                 if (isOpen('lightboxModal')) closeLightbox();
+                else if (isOpen('proModal')) closeProModal();
                 else if (isOpen('shareModal')) closeShareModal();
                 else if (isOpen('pickModal')) closePick();
             else if (isOpen('settingsModal')) closeSettings();
@@ -1783,7 +1906,7 @@
             }
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !IS_NATIVE); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
-            if (nt) nt.textContent = IS_NATIVE ? 'Saves your backup file to Documents/WatchVault by itself once a week.' : 'Shows a reminder to back up once a week.';
+            if (nt) nt.textContent = !isPro() ? 'Pro feature. Unlock Pro to turn this on.' : IS_NATIVE ? 'Saves your backup file to Documents/WatchVault by itself once a week.' : 'Shows a reminder to back up once a week.';
             if (tt) tt.textContent = IS_NATIVE ? 'Weekly auto-backup' : 'Weekly backup reminder';
         }
         var wearRange = 'all', wearView = 'bars';
@@ -1794,6 +1917,9 @@
         function renderWearStats() {
             var box = document.getElementById('wearStatsBars'), sub = document.getElementById('wearStatsSub');
             if (!box) return;
+            var ctl = document.getElementById('wearStatsCtl');
+            if (ctl) ctl.style.display = isPro() ? '' : 'none';
+            if (!isPro()) { sub.textContent = 'Pro feature'; box.innerHTML = '<div class="text-sm text-slate-400 mb-3">See which watches you wear most, as bars or a donut chart.</div><button type="button" onclick="openProModal(\'Wear statistics\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button>'; return; }
             Array.prototype.forEach.call(document.querySelectorAll('[data-wr]'), function(b) { b.classList.toggle('on', b.dataset.wr === wearRange); });
             Array.prototype.forEach.call(document.querySelectorAll('[data-wv]'), function(b) { b.classList.toggle('on', b.dataset.wv === wearView); });
             var cutoff = '';
@@ -1833,6 +1959,7 @@
             }).join('');
         }
         function openSettings() {
+            renderProCard();
             renderSettingsToggles();
             renderWearStats();
             if (IS_NATIVE) renderAppFooter();
@@ -2014,14 +2141,50 @@
             rose:   { n: 'Rose',   d: ['#f2a3b8', '#f6bacb', '#4a0f23', '242,163,184', '#f2a3b8', '#fde6ed'], l: ['#c2416b', '#d0527a', '#ffffff', '168,50,90', '#a8325a', '#96294f'] },
             violet: { n: 'Violet', d: ['#c9b2f5', '#d8c6f8', '#2a1260', '201,178,245', '#c9b2f5', '#f0e9fd'], l: ['#7c4dd6', '#8d60e0', '#ffffff', '106,59,196', '#6a3bc4', '#5a30aa'] }
         };
-        function curAccent() { var k = 'blue'; try { k = localStorage.getItem('wv_accent') || 'blue'; } catch (e) {} return ACCENTS[k] ? k : 'blue'; }
+
+        // ----- Watch Vault Pro (TEST BUILD: the unlock is a pretend purchase kept on this phone; the Play Store version will ask Google Play instead) -----
+        var PRO_LIMIT = 15;
+        function isPro() { try { return localStorage.getItem('wv_pro') === '1'; } catch (e) { return false; } }
+        function setPro(on) {
+            try { localStorage.setItem('wv_pro', on ? '1' : '0'); } catch (e) {}
+            applyAccent(); renderSettingsToggles(); renderProCard(); renderWearStats(); renderWarrantyLock(); render();
+            toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
+        }
+        function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
+        var PRO_LIST = ['Unlimited watches', 'Warranty info and documents on every watch', 'Insurance report (PDF)', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
+        function openProModal(feature) {
+            document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
+            document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
+            pushModalState();
+            var m = document.getElementById('proModal'); m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeProModal() {
+            var m = document.getElementById('proModal'); m.classList.add('hidden'); m.classList.remove('flex');
+            schedulePopModalState();
+        }
+        function proBuyTest() { closeProModal(); setTimeout(function() { setPro(true); }, 50); }
+        function renderProCard() {
+            var el = document.getElementById('proCard');
+            if (!el) return;
+            var n = watches.length;
+            if (isPro()) {
+                el.innerHTML = '<span class="tag">Pro</span><div class="text-xl font-semibold text-white mt-2">Pro is active</div><div class="text-sm text-slate-400 mb-3">' + n + ' watch' + (n === 1 ? '' : 'es') + ' &middot; unlimited. This is the test build, so no payment was taken.</div>' +
+                    '<button type="button" onclick="setPro(false)" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Switch back to Free (test)</button>';
+            } else {
+                var pct = Math.min(100, Math.round(n / PRO_LIMIT * 100));
+                el.innerHTML = '<span class="tag">Free</span><div class="text-xl font-semibold text-white mt-2">' + n + ' of ' + PRO_LIMIT + ' watches</div><div class="text-sm text-slate-400 mb-2">Unlock Pro for unlimited watches, warranty documents, reports, sharing, wear stats and more.</div>' +
+                    '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:12px"><div style="height:100%;width:' + pct + '%;background:var(--acc);border-radius:999px"></div></div>' +
+                    '<button type="button" onclick="openProModal(\'\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] active:scale-95 transition-all">Unlock Pro (test)</button>';
+            }
+        }
+        function curAccent() { var k = 'blue'; if (!isPro()) return 'blue'; try { k = localStorage.getItem('wv_accent') || 'blue'; } catch (e) {} return ACCENTS[k] ? k : 'blue'; }
         function applyAccent() {
             if (typeof ACCENTS === 'undefined' || !ACCENTS) return;
             var a = ACCENTS[curAccent()], v = document.documentElement.classList.contains('light') ? a.l : a.d, st = document.documentElement.style;
             st.setProperty('--acc', v[0]); st.setProperty('--acc-h', v[1]); st.setProperty('--acc-on', v[2]);
             st.setProperty('--acc-rgb', v[3]); st.setProperty('--acc-t', v[4]); st.setProperty('--acc-chip', v[5]);
         }
-        function setAccent(k) { try { localStorage.setItem('wv_accent', k); } catch (e) {} applyAccent(); renderSettingsToggles(); }
+        function setAccent(k) { if (k !== 'blue' && !proGate('Accent colours')) return; try { localStorage.setItem('wv_accent', k); } catch (e) {} applyAccent(); renderSettingsToggles(); }
         applyAccent();
 
         // ----- vibrate on swipe / auto-backup switches -----
@@ -2039,7 +2202,7 @@
             }
             try { if (navigator.vibrate) navigator.vibrate(lvl >= 3 ? 40 : lvl === 2 ? 25 : 12); } catch (e) {}
         }
-        function autoBackupOn() { try { return localStorage.getItem('wv_autobackup') !== '0'; } catch (e) { return true; } }
+        function autoBackupOn() { if (!isPro()) return false; try { return localStorage.getItem('wv_autobackup') !== '0'; } catch (e) { return true; } }
         function setHaptic(n) {
             hapticLevel = n; hapticOn = n > 0;
             try { localStorage.setItem('wv_haptic_lvl', String(n)); } catch (e) {}
@@ -2047,6 +2210,7 @@
             if (n > 0) tick();
         }
         function setTog(name, v) {
+            if (name === 'autobk' && v && !proGate('Automatic weekly backups')) return;
             { try { localStorage.setItem('wv_autobackup', v ? '1' : '0'); } catch (e) {} }
             renderSettingsToggles();
         }
@@ -2254,6 +2418,7 @@
         function money0(v) { var n = Number(v); return isFinite(n) && String(v).trim() !== '' ? '$' + n.toLocaleString() : ''; }
         async function makeInsuranceReport(btn) {
             if (shareBusy) return;
+            if (!proGate('The insurance report')) return;
             var items = watches.filter(function(w) { return watchStatus(w) !== 'sold'; });
             if (!items.length) { toast('No watches to include.'); return; }
             shareBusy = true;
@@ -2704,6 +2869,7 @@
         // ----- service history -----
         function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
         function addServiceEntry() {
+            if (!proGate('The service history log')) return;
             var date = document.getElementById('svcDate').value || todayStr();
             var note = document.getElementById('svcNote').value.trim();
             var cost = document.getElementById('svcCost').value;
