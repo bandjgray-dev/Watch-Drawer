@@ -166,6 +166,7 @@
             <h2 id="modalTitle" class="text-lg font-bold text-white mb-4">Add Watch</h2>
             <form id="watchForm" onsubmit="handleFormSubmit(event)" class="space-y-3">
                 <input type="hidden" id="watchId">
+                <div id="profileSelectWrap" class="hidden"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Profile</label><select id="watchProfile" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></select></div>
                 
                 <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl" open><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Basics</span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
 <div class="grid grid-cols-2 gap-3">
@@ -397,6 +398,7 @@
                 <h3 class="text-lg font-semibold text-white">Settings</h3>
             </div>
             <div class="px-4 pt-4 space-y-4">
+                <section id="profilesCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4"></section>
                 <section id="proCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4"></section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Collection value</div>
@@ -582,6 +584,36 @@
 
         // ===== storage =====
         // Phone app: Android SQLite database (watch details) + photo files. Web page: IndexedDB, as before.
+        var profiles = [{ id: 'p1', name: 'My Collection' }], activeProfile = 'p1', otherWatches = {};
+        var MAX_PROFILES = 3;
+        function cleanProfiles(arr) {
+            var out = [], seen = {};
+            (Array.isArray(arr) ? arr : []).forEach(function(p) {
+                if (p && p.id && !seen[p.id] && out.length < MAX_PROFILES) { seen[p.id] = 1; out.push({ id: String(p.id), name: String(p.name || 'Profile').slice(0, 30) }); }
+            });
+            return out.length ? out : [{ id: 'p1', name: 'My Collection' }];
+        }
+        // every watch in every profile, in profile order (what gets stored and backed up)
+        function allWatchesList() {
+            var out = [];
+            profiles.forEach(function(p) {
+                var list = p.id === activeProfile ? watches : (otherWatches[p.id] || []);
+                list.forEach(function(w) { if (p.id === 'p1') delete w.profile; else w.profile = p.id; out.push(w); });
+            });
+            return out;
+        }
+        function partitionProfiles() {
+            var all = watches, valid = {};
+            profiles.forEach(function(p) { valid[p.id] = 1; });
+            var want = 'p1';
+            try { want = localStorage.getItem('wv_profile') || profiles[0].id; } catch (e) {}
+            if (!valid[want] || (!isPro() && want !== profiles[0].id)) want = profiles[0].id;
+            activeProfile = want; otherWatches = {}; watches = [];
+            all.forEach(function(w) {
+                var pid = w.profile || 'p1'; if (!valid[pid]) pid = profiles[0].id;
+                if (pid === want) watches.push(w); else (otherWatches[pid] = otherWatches[pid] || []).push(w);
+            });
+        }
         var storageMode = 'idb', vaultDb = null, photoDir = '', photoBase = '', savedSig = {}, savedMeta = {}, saveChain = Promise.resolve();
 
         function getVault() {
@@ -605,14 +637,15 @@
         function cloneDefaults() { return []; }
 
         async function idbLoadRaw() {
-            var out = { watches: null, cats: null, fields: null };
+            var out = { watches: null, cats: null, fields: null, profiles: null };
             var db = await openIDB();
             await new Promise(function(resolve, reject) {
                 var tx = db.transaction(['vault', 'categories'], 'readonly');
                 var c = tx.objectStore('categories').get('cat_list');
                 var f = tx.objectStore('vault').get('custom_fields');
                 var w = tx.objectStore('vault').get('watch_collection');
-                tx.oncomplete = function() { out.cats = c.result; out.fields = f.result; out.watches = w.result; db.close(); resolve(); };
+                var pf = tx.objectStore('vault').get('profiles');
+                tx.oncomplete = function() { out.cats = c.result; out.fields = f.result; out.watches = w.result; out.profiles = pf.result; db.close(); resolve(); };
                 tx.onerror = tx.onabort = function() { db.close(); reject(tx.error); };
             });
             return out;
@@ -620,10 +653,11 @@
         function adoptRaw(raw) {
             if (Array.isArray(raw.cats) && raw.cats.length > 0) allCategories = raw.cats;
             if (Array.isArray(raw.fields)) customFieldDefs = raw.fields;
+            if (Array.isArray(raw.profiles)) profiles = cleanProfiles(raw.profiles);
             if (Array.isArray(raw.watches)) { watches = raw.watches.map(fixCategories); return true; }
             return false;
         }
-        function afterLoad() { renderCategoryFilters(); render(); }
+        function afterLoad() { partitionProfiles(); renderCategoryFilters(); render(); }
 
         async function loadFromIdb() {
             storageMode = 'idb';
@@ -657,7 +691,8 @@
                 var meta = all.meta || {};
                 if (meta.cat_list) { var c = JSON.parse(meta.cat_list); if (Array.isArray(c) && c.length) allCategories = c; }
                 if (meta.custom_fields) { var f = JSON.parse(meta.custom_fields); if (Array.isArray(f)) customFieldDefs = f; }
-                savedMeta = { cat_list: meta.cat_list || '', custom_fields: meta.custom_fields || '' };
+                if (meta.profiles) { try { profiles = cleanProfiles(JSON.parse(meta.profiles)); } catch (e) {} }
+                savedMeta = { cat_list: meta.cat_list || '', custom_fields: meta.custom_fields || '', profiles: meta.profiles || '' };
                 watches = (all.watches || []).map(function(row, i) {
                     var w = fixCategories(JSON.parse(row.data));
                     var refs = (row.photos || []).slice();
@@ -708,7 +743,7 @@
 
         async function saveSqlite() {
             try {
-                var v = getVault(), list = watches.slice(), ups = [], present = {};
+                var v = getVault(), list = allWatchesList(), ups = [], present = {};
                 for (var i = 0; i < list.length; i++) {
                     var w = list[i], refs = [], imgs = w.images || [];
                     for (var j = 0; j < imgs.length; j++) {
@@ -743,6 +778,8 @@
                 var meta = {}, catJ = JSON.stringify(allCategories), cfJ = JSON.stringify(customFieldDefs);
                 if (savedMeta.cat_list !== catJ) meta.cat_list = catJ;
                 if (savedMeta.custom_fields !== cfJ) meta.custom_fields = cfJ;
+                var pfJ = JSON.stringify(profiles);
+                if (savedMeta.profiles !== pfJ) meta.profiles = pfJ;
                 if (!ups.length && !dels.length && !Object.keys(meta).length) return true;
                 await v.saveBatch({
                     upserts: ups.map(function(x) { return { id: x.id, pos: x.pos, data: x.data, photos: x.photos }; }),
@@ -753,6 +790,7 @@
                 dels.forEach(function(id) { delete savedSig[id]; });
                 if (meta.cat_list !== undefined) savedMeta.cat_list = meta.cat_list;
                 if (meta.custom_fields !== undefined) savedMeta.custom_fields = meta.custom_fields;
+                if (meta.profiles !== undefined) savedMeta.profiles = meta.profiles;
                 return true;
             } catch (err) {
                 console.error('Database save error:', err);
@@ -766,7 +804,8 @@
                 var db = await openIDB();
                 await new Promise(function(resolve, reject) {
                     var tx = db.transaction(['vault', 'categories'], 'readwrite');
-                    tx.objectStore('vault').put(watches, 'watch_collection');
+                    tx.objectStore('vault').put(allWatchesList(), 'watch_collection');
+                    tx.objectStore('vault').put(profiles, 'profiles');
                     tx.objectStore('categories').put(allCategories, 'cat_list');
                     tx.objectStore('vault').put(customFieldDefs, 'custom_fields');
                     tx.oncomplete = function() { db.close(); resolve(); };
@@ -796,14 +835,14 @@
             });
         }
         async function backupJson() {
-            var out = [];
-            for (var i = 0; i < watches.length; i++) {
-                var c = Object.assign({}, watches[i]);
+            var out = [], everyWatch = allWatchesList();
+            for (var i = 0; i < everyWatch.length; i++) {
+                var c = Object.assign({}, everyWatch[i]);
                 if (c.images) { var arr = []; for (var j = 0; j < c.images.length; j++) arr.push(await imgToDataUrl(c.images[j])); c.images = arr; }
                 if (c.docs) { var darr = []; for (var dk = 0; dk < c.docs.length; dk++) darr.push(await imgToDataUrl(c.docs[dk])); c.docs = darr; }
                 out.push(c);
             }
-            return JSON.stringify({ watches: out, categories: allCategories, customFields: customFieldDefs }, null, 2);
+            return JSON.stringify({ watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs }, null, 2);
         }
 
         document.addEventListener('DOMContentLoaded', loadVaultData);
@@ -841,7 +880,7 @@
             document.getElementById('watchForm').reset();
             currentTempImages = [];
             renderTempImagePreviews();
-            currentTempDocs = []; renderTempDocs(); renderWarrantyLock();
+            currentTempDocs = []; renderTempDocs(); renderWarrantyLock(); fillProfileSelect();
             renderCategoryCheckboxes([]);
             renderCustomFields({});
             currentTempService = [];
@@ -1116,18 +1155,21 @@
                 thumb: await makeThumb(currentTempImages[0])
             };
 
+            var target = activeProfile, selP = document.getElementById('watchProfile');
+            if (isPro() && selP && selP.value && profiles.some(function(p) { return p.id === selP.value; })) target = selP.value;
             if (id) {
                 var idx = watches.findIndex(function(w) { return w.id === Number(id); });
-                if (idx !== -1) watches[idx] = watchData;
-            } else {
+                if (idx !== -1) { if (target === activeProfile) watches[idx] = watchData; else watches.splice(idx, 1); }
+            } else if (target === activeProfile) {
                 watches.push(watchData);
             }
+            if (target !== activeProfile) (otherWatches[target] = otherWatches[target] || []).push(watchData);
 
             await saveVaultData();
             closeModal();
             renderCategoryFilters();
             render();
-            toast('Watch saved');
+            toast(target !== activeProfile ? 'Saved to ' + profileName(target) : 'Watch saved');
         }
     </script>
     <script>
@@ -1362,7 +1404,7 @@
             document.getElementById('warrantyStart').value = w.warrantyStart || '';
             document.getElementById('warrantyEnd').value = w.warrantyEnd || '';
             document.getElementById('warrantyNotes').value = w.warrantyNotes || '';
-            currentTempDocs = w.docs ? [...w.docs] : []; renderTempDocs(); renderWarrantyLock();
+            currentTempDocs = w.docs ? [...w.docs] : []; renderTempDocs(); renderWarrantyLock(); fillProfileSelect();
             
             document.getElementById('modalDeleteBtn').classList.remove('hidden');
 
@@ -1962,6 +2004,7 @@
             }).join('');
         }
         function openSettings() {
+            renderProfilesCard();
             renderProCard();
             renderSettingsToggles();
             renderWearStats();
@@ -2150,11 +2193,13 @@
         function isPro() { try { return localStorage.getItem('wv_pro') === '1'; } catch (e) { return false; } }
         function setPro(on) {
             try { localStorage.setItem('wv_pro', on ? '1' : '0'); } catch (e) {}
+            if (!on && activeProfile !== profiles[0].id) switchProfile(profiles[0].id);
+            renderProfilesCard();
             applyAccent(); renderSettingsToggles(); renderProCard(); renderWearStats(); renderWarrantyLock(); render();
             toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
-        var PRO_LIST = ['Unlimited watches', 'Warranty info and documents on every watch', 'Insurance report (PDF)', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
+        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF)', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
             document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
@@ -2179,6 +2224,75 @@
                     '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:12px"><div style="height:100%;width:' + pct + '%;background:var(--acc);border-radius:999px"></div></div>' +
                     '<button type="button" onclick="openProModal(\'\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] active:scale-95 transition-all">Unlock Pro (test)</button>';
             }
+        }
+
+        // ----- profiles (Pro: up to 3 separate collections; the list lives at the top of Settings) -----
+        function profileCount(p) { return p.id === activeProfile ? watches.length : (otherWatches[p.id] || []).length; }
+        function profileName(id) { var p = profiles.filter(function(x) { return x.id === id; })[0]; return p ? p.name : ''; }
+        function renderProfilesCard() {
+            var el = document.getElementById('profilesCard');
+            if (!el) return;
+            var pro = isPro();
+            var rows = profiles.map(function(p, i) {
+                var on = p.id === activeProfile, locked = !pro && i > 0;
+                return '<div class="flex items-center gap-3 py-2.5" style="' + (i ? 'border-top:1px solid rgba(255,255,255,.08)' : '') + '">' +
+                    '<button type="button" onclick="switchProfile(\'' + p.id + '\')" class="flex items-center gap-3 text-left" style="flex:1;min-width:0">' +
+                    '<span style="width:18px;height:18px;border-radius:50%;flex:none;border:2px solid ' + (on ? 'var(--acc)' : 'rgba(255,255,255,.3)') + ';box-shadow:' + (on ? 'inset 0 0 0 3px #1b1b1f, inset 0 0 0 9px var(--acc)' : 'none') + '"></span>' +
+                    '<span style="min-width:0"><span class="block text-[16px] text-white truncate">' + esc(p.name) + '</span><span class="block text-xs text-slate-400">' + profileCount(p) + ' watch' + (profileCount(p) === 1 ? '' : 'es') + (locked ? ' &middot; Pro' : '') + '</span></span></button>' +
+                    (pro ? '<button type="button" aria-label="Rename" onclick="renameProfile(\'' + p.id + '\')" class="w-9 h-9 flex items-center justify-center text-slate-400">&#9998;</button>' : '') +
+                    (pro && profiles.length > 1 ? '<button type="button" aria-label="Delete profile" onclick="deleteProfile(\'' + p.id + '\')" class="w-9 h-9 flex items-center justify-center text-slate-400 text-xl">&times;</button>' : '') + '</div>';
+            }).join('');
+            var add = profiles.length >= MAX_PROFILES ? '<div class="text-xs text-slate-400 pt-2">You can have up to ' + MAX_PROFILES + ' profiles.</div>'
+                : '<button type="button" onclick="addProfile()" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] mt-2 active:scale-95 transition-all">+ Add profile' + (pro ? '' : ' (Pro)') + '</button>';
+            el.innerHTML = '<div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Profiles</div><div class="text-xs text-slate-400 mb-1">Each profile is its own collection. The one selected is what you see in the app.</div>' + rows + add;
+        }
+        function switchProfile(id) {
+            if (id === activeProfile) return;
+            if (!isPro() && id !== profiles[0].id) { openProModal('Multiple profiles'); return; }
+            otherWatches[activeProfile] = watches;
+            watches = otherWatches[id] || []; delete otherWatches[id];
+            activeProfile = id;
+            try { localStorage.setItem('wv_profile', id); } catch (e) {}
+            searchQuery = ''; statusFilter = 'all'; activeCategoryFilter = 'All'; carouselIndex = 0; reorderMode = false;
+            var sb = document.getElementById('searchBox'); if (sb) sb.value = '';
+            renderCategoryFilters(); render(); renderProfilesCard(); renderProCard(); renderWearStats();
+            toast('Now showing ' + profileName(id));
+        }
+        async function addProfile() {
+            if (!proGate('Multiple profiles')) return;
+            if (profiles.length >= MAX_PROFILES) { toast('You can have up to ' + MAX_PROFILES + ' profiles.'); return; }
+            var name = await uiPrompt('Name for the new profile (for example, a family member):', 'Profile name');
+            if (!name || !name.trim()) return;
+            name = name.trim().slice(0, 30);
+            if (profiles.some(function(p) { return p.name.toLowerCase() === name.toLowerCase(); })) { toast('You already have a profile with that name.'); return; }
+            var id = 'p' + Date.now().toString(36);
+            profiles.push({ id: id, name: name });
+            await saveVaultData();
+            switchProfile(id);
+        }
+        async function renameProfile(id) {
+            var name = await uiDialog('New name for this profile:', { input: true, placeholder: profileName(id), ok: 'Save' });
+            if (!name || !name.trim()) return;
+            profiles.forEach(function(p) { if (p.id === id) p.name = name.trim().slice(0, 30); });
+            await saveVaultData(); renderProfilesCard();
+        }
+        async function deleteProfile(id) {
+            if (profiles.length < 2) return;
+            var n = profileCount(profiles.filter(function(p) { return p.id === id; })[0]);
+            var okay = await uiConfirm('Delete the profile "' + profileName(id) + '" and its ' + n + ' watch' + (n === 1 ? '' : 'es') + '? This cannot be undone. Make a backup first if you are not sure.', 'Delete', true);
+            if (!okay) return;
+            if (id === activeProfile) switchProfile(profiles.filter(function(p) { return p.id !== id; })[0].id);
+            delete otherWatches[id];
+            profiles = profiles.filter(function(p) { return p.id !== id; });
+            await saveVaultData(); renderProfilesCard(); renderCategoryFilters(); render();
+            toast('Profile deleted');
+        }
+        function fillProfileSelect() {
+            var wrap = document.getElementById('profileSelectWrap'), sel = document.getElementById('watchProfile');
+            if (!wrap || !sel) return;
+            var show = isPro() && profiles.length > 1;
+            wrap.classList.toggle('hidden', !show);
+            sel.innerHTML = profiles.map(function(p) { return '<option value="' + esc(p.id) + '"' + (p.id === activeProfile ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
         }
         function curAccent() { var k = 'blue'; if (!isPro()) return 'blue'; try { k = localStorage.getItem('wv_accent') || 'blue'; } catch (e) {} return ACCENTS[k] ? k : 'blue'; }
         function applyAccent() {
@@ -2775,6 +2889,22 @@
             toast('Backup saved');
         }
 
+        function importIntoProfiles(imported, impProfiles, replace) {
+            if (replace) { profiles = impProfiles.slice(); }
+            else impProfiles.forEach(function(p) { if (!profiles.some(function(x) { return x.id === p.id; }) && profiles.length < MAX_PROFILES) profiles.push(p); });
+            var valid = {}; profiles.forEach(function(p) { valid[p.id] = 1; });
+            if (!valid[activeProfile]) activeProfile = profiles[0].id;
+            var groups = {};
+            profiles.forEach(function(p) { groups[p.id] = replace ? [] : (p.id === activeProfile ? watches : (otherWatches[p.id] || [])).slice(); });
+            imported.forEach(function(w) {
+                var pid = w.profile || 'p1'; if (!valid[pid]) pid = profiles[0].id;
+                var list = groups[pid], at = -1;
+                for (var i = 0; i < list.length; i++) { if (list[i].id === w.id) { at = i; break; } }
+                if (at >= 0) list[at] = w; else list.push(w);
+            });
+            watches = groups[activeProfile]; otherWatches = {};
+            profiles.forEach(function(p) { if (p.id !== activeProfile) otherWatches[p.id] = groups[p.id]; });
+        }
         function importBackup(e) {
             var input = e.target;
             var file = input.files[0];
@@ -2789,14 +2919,21 @@
                     var cats = (!Array.isArray(parsed) && Array.isArray(parsed.categories)) ? parsed.categories.map(String).filter(Boolean) : [];
                     var cfs = (!Array.isArray(parsed) && Array.isArray(parsed.customFields)) ? parsed.customFields.map(String).filter(Boolean) : [];
                     imported.forEach(function(w) { Object.keys(w.customFields || {}).forEach(function(k) { if (cfs.indexOf(k) === -1) cfs.push(k); }); });
-                    var merge = await uiConfirm("Import " + imported.length + " watches.\nMerge them into your current collection? (Same-ID watches are updated.)", "Merge");
+                    var impProfiles = (!Array.isArray(parsed) && Array.isArray(parsed.profiles)) ? cleanProfiles(parsed.profiles) : null;
+                    var merge = await uiConfirm("Import " + imported.length + " watches" + (impProfiles && impProfiles.length > 1 ? " from " + impProfiles.length + " profiles" : "") + ".\nMerge them into your current collection? (Same-ID watches are updated.)", "Merge");
                     var replace = false;
                     if (!merge) { replace = await uiConfirm("Replace your whole collection with this backup instead?", "Replace", true); if (!replace) return; }
-                    if (replace) {
+                    if (impProfiles) {
+                        importIntoProfiles(imported, impProfiles, replace);
+                        if (replace) { if (cats.length) allCategories = cats; customFieldDefs = cfs; }
+                        else { cats.forEach(function(c) { if (allCategories.indexOf(c) === -1) allCategories.push(c); }); cfs.forEach(function(f) { if (customFieldDefs.indexOf(f) === -1) customFieldDefs.push(f); }); }
+                    } else if (replace) {
+                        imported.forEach(function(w) { delete w.profile; });
                         watches = imported;
                         if (cats.length) allCategories = cats;
                         customFieldDefs = cfs;
                     } else {
+                        imported.forEach(function(w) { delete w.profile; });
                         var map = {}, seen = {}, merged = [];
                         watches.concat(imported).forEach(function(w) { map[w.id] = w; });
                         watches.concat(imported).forEach(function(w) { if (!seen[w.id]) { seen[w.id] = 1; merged.push(map[w.id]); } });
