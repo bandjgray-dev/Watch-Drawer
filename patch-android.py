@@ -213,6 +213,93 @@ public class BackupFilePlugin extends Plugin {
         }
     }
 
+    // ---- cloud backup: the person picks a spot once (for example Google Drive) and the app keeps overwriting that one file ----
+    private static final String CKEY = "cloud_uri";
+
+    private String displayName(Uri uri) {
+        try (Cursor c = getContext().getContentResolver().query(uri, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception e) {
+            // ignore
+        }
+        return "";
+    }
+
+    @PluginMethod
+    public void cloudSave(PluginCall call) {
+        String data = call.getString("data");
+        if (data == null) {
+            call.reject("No data");
+            return;
+        }
+        JSObject ret = new JSObject();
+        boolean pick = Boolean.TRUE.equals(call.getBoolean("pick", false));
+        String saved = prefs().getString(CKEY, null);
+        if (!pick && saved != null) {
+            if (write(Uri.parse(saved), data)) {
+                ret.put("saved", true);
+                ret.put("name", displayName(Uri.parse(saved)));
+                call.resolve(ret);
+                return;
+            }
+        }
+        if (!pick) {
+            ret.put("saved", false);
+            ret.put("needsPick", true);
+            call.resolve(ret);
+            return;
+        }
+        prefs().edit().remove(CKEY).apply();
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, call.getString("fileName", "watch-vault-cloud-backup.json"));
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "cloudPickResult");
+    }
+
+    @ActivityCallback
+    private void cloudPickResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject ret = new JSObject();
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            ret.put("saved", false);
+            ret.put("cancelled", true);
+            call.resolve(ret);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Exception e) {
+            // still usable for this session
+        }
+        String data = call.getString("data");
+        if (data != null && write(uri, data)) {
+            prefs().edit().putString(CKEY, uri.toString()).apply();
+            ret.put("saved", true);
+            ret.put("name", displayName(uri));
+            call.resolve(ret);
+        } else {
+            call.reject("Could not write to that location");
+        }
+    }
+
+    @PluginMethod
+    public void cloudInfo(PluginCall call) {
+        JSObject ret = new JSObject();
+        String saved = prefs().getString(CKEY, null);
+        ret.put("set", saved != null);
+        ret.put("name", saved != null ? displayName(Uri.parse(saved)) : "");
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void cloudClear(PluginCall call) {
+        prefs().edit().remove(CKEY).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void reset(PluginCall call) {
         prefs().edit().remove(KEY).apply();
