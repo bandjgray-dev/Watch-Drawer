@@ -1122,7 +1122,7 @@
                 imgContainer.scrollLeft = 0;
                 updateDetailDots(0);
                 var lastDetIdx = 0;
-                imgContainer.onscroll = function() { var k = Math.round(imgContainer.scrollLeft / imgContainer.clientWidth); if (k !== lastDetIdx) { lastDetIdx = k; try { tick(); } catch (e) {} } updateDetailDots(k); };
+                imgContainer.onscroll = function() { var k = Math.round(imgContainer.scrollLeft / imgContainer.clientWidth); if (k !== lastDetIdx) { lastDetIdx = k; try { tick(true); } catch (e) {} } updateDetailDots(k); };
             } else {
                 imgContainer.innerHTML = '';
                 imgContainer.classList.add('hidden');
@@ -1186,7 +1186,7 @@
             var n = lb.idx + d;
             if (n < 0 || n >= lb.list.length) return;
             lb.idx = n; lbShow();
-            try { tick(); } catch (e) {}
+            try { tick(true); } catch (e) {}
         }
         function openLightboxAt(i) {
             if (!currentDetailImages[i]) return;
@@ -2028,15 +2028,16 @@
         var hapticLevel = (function() { try { var v = localStorage.getItem('wv_haptic_lvl'); if (v !== null) return Math.max(0, Math.min(3, Number(v) || 0)); return localStorage.getItem('wv_haptic') === '0' ? 0 : 2; } catch (e) { return 2; } })();
         var hapticOn = hapticLevel > 0;
         var hapticPlugin = null;
-        function tick() {
+        function tick(strong) {
             if (!hapticOn || !IS_NATIVE) return;
+            var lvl = strong ? 3 : hapticLevel;
             if (IS_NATIVE) {
                 try {
                     if (!hapticPlugin) { try { hapticPlugin = window.Capacitor.registerPlugin('Haptic'); } catch (e) { hapticPlugin = NP('Haptic'); } }
-                    if (hapticPlugin && hapticPlugin.tick) { var pr = hapticPlugin.tick({ level: hapticLevel }); if (pr && pr.catch) pr.catch(function() { try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {} }); return; }
+                    if (hapticPlugin && hapticPlugin.tick) { var pr = hapticPlugin.tick({ level: lvl }); if (pr && pr.catch) pr.catch(function() { try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {} }); return; }
                 } catch (e) {}
             }
-            try { if (navigator.vibrate) navigator.vibrate(hapticLevel >= 3 ? 40 : hapticLevel === 2 ? 25 : 12); } catch (e) {}
+            try { if (navigator.vibrate) navigator.vibrate(lvl >= 3 ? 40 : lvl === 2 ? 25 : 12); } catch (e) {}
         }
         function autoBackupOn() { try { return localStorage.getItem('wv_autobackup') !== '0'; } catch (e) { return true; } }
         function setHaptic(n) {
