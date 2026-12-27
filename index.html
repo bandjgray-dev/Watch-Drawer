@@ -188,7 +188,7 @@
                 <div>
                     <div class="flex justify-between items-center mb-1">
                         <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Categories (Select Multiple)</label>
-                        <button type="button" onclick="addNewCategoryPrompt()" class="text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold">+ Add Custom Category</button>
+                        <button type="button" onclick="addNewCategoryPrompt()" class="text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold">+ Add Custom Category <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:2px">PRO</span></button>
                     </div>
                     <div id="categoryCheckboxesContainer" class="grid grid-cols-2 gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800 max-h-32 overflow-y-auto">
                         <!-- Populated dynamically -->
@@ -285,14 +285,14 @@
 <div>
                     <div class="flex justify-between items-center mb-1">
                         <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Custom Fields</label>
-                        <button type="button" onclick="addCustomFieldPrompt()" class="text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold">+ Add Custom Field</button>
+                        <button type="button" onclick="addCustomFieldPrompt()" class="text-indigo-400 hover:text-indigo-300 text-[11px] font-semibold">+ Add Custom Field <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:2px">PRO</span></button>
                     </div>
                     <div id="customFieldsContainer" class="space-y-2"></div>
                 </div>
                 
                 </div></details>
 
-                <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Service History</span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
+                <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Service History <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
 <div class="grid grid-cols-2 gap-2">
                     <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Date</label><input type="date" id="svcDate" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
                     <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Cost ($)</label><input type="number" id="svcCost" placeholder="350" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
@@ -423,13 +423,13 @@
                     <div class="seg"><button type="button" data-theme="dark" onclick="setTheme('dark')">Dark</button><button type="button" data-theme="light" onclick="setTheme('light')">Light</button></div>
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Watch view</div>
                     <div class="seg"><button type="button" data-layout="carousel" onclick="setLayout('carousel')">Carousel</button><button type="button" data-layout="list" onclick="setLayout('list')">List</button><button type="button" data-layout="grid" onclick="setLayout('grid')">Grid</button></div>
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent colour</div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent colour <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
                     <div class="flex gap-3" id="accRow"></div>
                     <div id="hapticTitle" class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Vibration when swiping</div>
                     <div id="hapticSeg" class="seg"><button type="button" data-hl="0" onclick="setHaptic(0)">Off</button><button type="button" data-hl="1" onclick="setHaptic(1)">Light</button><button type="button" data-hl="2" onclick="setHaptic(2)">Medium</button><button type="button" data-hl="3" onclick="setHaptic(3)">Strong</button></div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                    <span class="tag">Wear stats</span>
+                    <span class="tag">Wear stats</span><span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span>
                     <div class="text-xl font-semibold text-white mt-2">Most worn watches</div>
                     <div id="wearStatsSub" class="text-sm text-slate-400 mb-3"></div>
                     <div id="wearStatsCtl"><div class="seg mb-3"><button type="button" data-wr="all" onclick="setWearRange('all')">All time</button><button type="button" data-wr="365" onclick="setWearRange('365')">1 year</button><button type="button" data-wr="90" onclick="setWearRange('90')">90 days</button></div>
@@ -447,7 +447,7 @@
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Backup</div>
                     <div class="flex items-center justify-between gap-1"><div id="backupStatus" class="min-w-0 text-xs leading-tight text-slate-400"></div><div class="flex flex-none items-center"><button type="button" aria-label="Export backup" onclick="exportBackup()" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-[13px] font-medium text-indigo-400 rounded-full active:bg-slate-900"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14"/></svg>Export</button><button type="button" aria-label="Import backup" onclick="document.getElementById('importFile').click()" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-[13px] font-medium text-indigo-400 rounded-full active:bg-slate-900"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg>Import</button></div></div>
                     <input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)">
-                    <div class="flex items-center justify-between gap-3 mt-4"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100" id="autoBkTitle">Weekly auto-backup</div><div class="text-xs text-slate-400" id="autoBkNote"></div></div>
+                    <div class="flex items-center justify-between gap-3 mt-4"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100" id="autoBkTitle">Weekly auto-backup <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div><div class="text-xs text-slate-400" id="autoBkNote"></div></div>
                         <div class="seg sm"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div></div>
                     <div id="destBox" class="hidden">
                         <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Backup destination</div><div id="destNote" class="text-xs text-slate-400"></div></div>
@@ -1968,8 +1968,8 @@
             }
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !IS_NATIVE); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
-            if (nt) nt.textContent = !isPro() ? 'Pro feature' : IS_NATIVE ? 'Saves by itself once a week' : 'Reminder once a week';
-            if (tt) tt.textContent = IS_NATIVE ? 'Weekly auto-backup' : 'Weekly backup reminder';
+            if (nt) nt.textContent = IS_NATIVE ? 'Saves by itself once a week' : 'Reminder once a week';
+            if (tt) tt.innerHTML = (IS_NATIVE ? 'Weekly auto-backup' : 'Weekly backup reminder') + ' ' + protag();
         }
         var wearRange = 'all', wearView = 'bars';
         try { wearView = localStorage.getItem('wv_wearview') === 'donut' ? 'donut' : 'bars'; } catch (e) {}
@@ -1981,7 +1981,7 @@
             if (!box) return;
             var ctl = document.getElementById('wearStatsCtl');
             if (ctl) ctl.style.display = isPro() ? '' : 'none';
-            if (!isPro()) { sub.textContent = 'Pro feature'; box.innerHTML = '<div class="text-sm text-slate-400 mb-3">See which watches you wear most, as bars or a donut chart.</div><button type="button" onclick="openProModal(\'Wear statistics\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button>'; return; }
+            if (!isPro()) { sub.textContent = ''; box.innerHTML = '<div class="text-sm text-slate-400 mb-3">See which watches you wear most, as bars or a donut chart.</div><button type="button" onclick="openProModal(\'Wear statistics\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button>'; return; }
             Array.prototype.forEach.call(document.querySelectorAll('[data-wr]'), function(b) { b.classList.toggle('on', b.dataset.wr === wearRange); });
             Array.prototype.forEach.call(document.querySelectorAll('[data-wv]'), function(b) { b.classList.toggle('on', b.dataset.wv === wearView); });
             var cutoff = '';
@@ -2217,6 +2217,7 @@
             toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
+        function protag() { return '<span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span>'; }
         var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
@@ -2278,7 +2279,7 @@
                     (pro && profiles.length > 1 ? '<button type="button" aria-label="Delete profile" onclick="deleteProfile(\'' + p.id + '\')" class="w-9 h-9 flex items-center justify-center text-slate-400 text-xl">&times;</button>' : '') + '</div>';
             }).join('');
             var add = profiles.length >= MAX_PROFILES ? '<div class="text-xs text-slate-400 pt-2">You can have up to ' + MAX_PROFILES + ' profiles.</div>'
-                : '<button type="button" onclick="addProfile()" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] mt-2 active:scale-95 transition-all">+ Add profile' + (pro ? '' : ' (Pro)') + '</button>';
+                : '<button type="button" onclick="addProfile()" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] mt-2 active:scale-95 transition-all">+ Add profile' + (pro ? '' : ' ' + protag()) + '</button>';
             el.innerHTML = '<div class="text-xs text-slate-400 mb-1">Each profile is its own collection. Tap one to show it in the app.</div>' + rows + add;
         }
         var photoForProfile = null;
