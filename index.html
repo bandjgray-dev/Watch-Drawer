@@ -292,12 +292,16 @@
                 
                 </div></details>
 
-                <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Service History <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
+                <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Service Information <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
 <div class="grid grid-cols-2 gap-2">
                     <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Date</label><input type="date" id="svcDate" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
-                    <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Cost ($)</label><input type="number" id="svcCost" placeholder="350" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
+                    <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Price paid ($)</label><input type="number" id="svcCost" placeholder="350" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
                 </div>
-                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">What was done</label><input type="text" id="svcNote" placeholder="Full service, new crystal" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes (what was done)</label><textarea id="svcNote" rows="2" placeholder="Full service, new crystal" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></textarea></div>
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Where (shop or location)</label><input type="text" id="svcPlace" placeholder="Service centre, city" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Receipts (optional)</label>
+                    <input type="file" id="svcRcptFiles" accept="image/*" multiple onchange="handleSvcReceipts(event)" class="w-full text-xs text-slate-400 file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-slate-800 file:text-slate-200">
+                    <div id="svcRcptPreview" class="flex gap-2 overflow-x-auto mt-2"></div></div>
                 <div class="flex items-end gap-2">
                     <div class="flex-1"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Next service due (optional)</label><input type="date" id="svcNext" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></div>
                     <button type="button" onclick="addServiceEntry()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm px-4 py-2.5 rounded-xl">Add</button>
@@ -379,9 +383,9 @@
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Serial number</span><span id="detSerial" class="text-slate-100 text-right font-mono"></span></div>
                 </div>
                 <div id="detSpecsSection"></div>
+                <div id="detServiceSection"></div>
                 <div id="detWarrantySection"></div>
                 <div id="detWearSection" class="mt-4"></div>
-                <div id="detServiceSection"></div>
                 <div>
                     <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</h4>
                     <p id="detDesc" class="text-sm text-slate-300 leading-relaxed bg-slate-900 p-3 rounded-2xl border border-slate-800"></p>
@@ -547,7 +551,7 @@
             out.customFields = cf;
             out.thumb = (typeof w.thumb === 'string' && /^data:image\//i.test(w.thumb)) ? w.thumb : '';
             out.serviceLog = Array.isArray(w.serviceLog) ? w.serviceLog.filter(function(e) { return e && typeof e === 'object'; }).map(function(e) {
-                return { id: Number(e.id) || Date.now(), date: String(e.date || ''), note: String(e.note || ''), cost: String(e.cost || ''), next: String(e.next || '') };
+                return { id: Number(e.id) || Date.now(), date: String(e.date || ''), note: String(e.note || ''), cost: String(e.cost || ''), next: String(e.next || ''), place: String(e.place || ''), receipts: Array.isArray(e.receipts) ? e.receipts.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [] };
             }) : [];
             var seenW = {};
             out.wears = Array.isArray(w.wears) ? w.wears.map(String).filter(function(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || seenW[d]) return false; seenW[d] = 1; return true; }).sort() : [];
@@ -694,6 +698,7 @@
             var core = Object.assign({}, w);
             delete core.images; delete core.docs;
             core.docN = (w.docs || []).length;
+            core.serviceLog = (w.serviceLog || []).map(function(e) { var c = Object.assign({}, e); delete c.receipts; c.rn = (e.receipts || []).length; return c; });
             return { data: JSON.stringify(core), sig: pos + '|' + JSON.stringify(core) + '|' + refs.join(',') };
         }
 
@@ -712,12 +717,16 @@
                 savedMeta = { cat_list: meta.cat_list || '', custom_fields: meta.custom_fields || '', profiles: meta.profiles || '' };
                 watches = (all.watches || []).map(function(row, i) {
                     var w = fixCategories(JSON.parse(row.data));
-                    var refs = (row.photos || []).slice();
+                    var refs = (row.photos || []).slice(), allRefs = refs.slice();
+                    var rtot = (w.serviceLog || []).reduce(function(a, e) { return a + (Number(e.rn) || 0); }, 0);
+                    var rcRefs = rtot ? refs.splice(refs.length - rtot, rtot) : [];
                     var dn = Number(w.docN) || 0; delete w.docN;
                     var docRefs = dn ? refs.splice(refs.length - dn, dn) : [];
                     w.docs = docRefs.map(photoUrl);
                     w.images = refs.map(photoUrl);
-                    savedSig[w.id] = vaultSig(w, i, refs).sig;
+                    var ri = 0;
+                    (w.serviceLog || []).forEach(function(e) { var n = Number(e.rn) || 0; e.receipts = rcRefs.slice(ri, ri + n).map(photoUrl); ri += n; });
+                    savedSig[w.id] = vaultSig(w, i, allRefs).sig;
                     return w;
                 });
                 storageMode = 'sqlite';
@@ -785,6 +794,21 @@
                             refs.push(dr.file);
                         } else {
                             refs.push(photoRef(du));
+                        }
+                    }
+                    var sl = w.serviceLog || [];
+                    for (var si = 0; si < sl.length; si++) {
+                        var rc = sl[si].receipts || [];
+                        for (var rj = 0; rj < rc.length; rj++) {
+                            var ru = rc[rj];
+                            if (/^data:image\//i.test(ru)) {
+                                var rcm = ru.indexOf(','), rext = /^data:image\/png/i.test(ru) ? 'png' : (/^data:image\/webp/i.test(ru) ? 'webp' : 'jpg');
+                                var rr = await v.writePhoto({ data: ru.slice(rcm + 1), ext: rext });
+                                rc[rj] = photoUrl(rr.file);
+                                refs.push(rr.file);
+                            } else {
+                                refs.push(photoRef(ru));
+                            }
                         }
                     }
                     present[w.id] = 1;
@@ -857,6 +881,7 @@
                 var c = Object.assign({}, everyWatch[i]);
                 if (c.images) { var arr = []; for (var j = 0; j < c.images.length; j++) arr.push(await imgToDataUrl(c.images[j])); c.images = arr; }
                 if (c.docs) { var darr = []; for (var dk = 0; dk < c.docs.length; dk++) darr.push(await imgToDataUrl(c.docs[dk])); c.docs = darr; }
+                if (c.serviceLog) { var slo = []; for (var sk = 0; sk < c.serviceLog.length; sk++) { var se = Object.assign({}, c.serviceLog[sk]); var rl = []; for (var rk = 0; rk < (se.receipts || []).length; rk++) rl.push(await imgToDataUrl(se.receipts[rk])); se.receipts = rl; slo.push(se); } c.serviceLog = slo; }
                 out.push(c);
             }
             return JSON.stringify({ watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs }, null, 2);
@@ -900,7 +925,7 @@
             currentTempDocs = []; renderTempDocs(); renderWarrantyLock(); fillProfileSelect();
             renderCategoryCheckboxes([]);
             renderCustomFields({});
-            currentTempService = [];
+            currentTempService = []; currentSvcReceipts = []; renderSvcReceiptPreview();
             renderServiceList();
             document.getElementById('watchModalInner').scrollTop = 0;
             document.getElementById('modalDeleteBtn').classList.add('hidden');
@@ -1411,7 +1436,7 @@
 
             renderCategoryCheckboxes(w.categories || []);
             renderCustomFields(w.customFields);
-            currentTempService = (w.serviceLog || []).map(function(e) { return Object.assign({}, e); });
+            currentTempService = (w.serviceLog || []).map(function(e) { return Object.assign({}, e, { receipts: (e.receipts || []).slice() }); }); currentSvcReceipts = []; renderSvcReceiptPreview();
             renderServiceList();
             document.getElementById('watchModalInner').scrollTop = 0;
 
@@ -2699,6 +2724,11 @@
                 }
                 if (c.images) c.images = await pack(c.images, 'p');
                 if (c.docs) c.docs = await pack(c.docs, 'd');
+                if (c.serviceLog) {
+                    var slz = [];
+                    for (var sk = 0; sk < c.serviceLog.length; sk++) { var se = Object.assign({}, c.serviceLog[sk]); se.receipts = await pack(se.receipts || [], 'r' + sk + '_'); slz.push(se); }
+                    c.serviceLog = slz;
+                }
                 out.push(c);
             }
             var meta = JSON.stringify({ format: 'watchvault-zip-1', watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs }, null, 2);
@@ -2777,6 +2807,7 @@
             for (var w = 0; w < parsed.watches.length; w++) {
                 if (Array.isArray(parsed.watches[w].images)) parsed.watches[w].images = await fill(parsed.watches[w].images);
                 if (Array.isArray(parsed.watches[w].docs)) parsed.watches[w].docs = await fill(parsed.watches[w].docs);
+                if (Array.isArray(parsed.watches[w].serviceLog)) for (var q = 0; q < parsed.watches[w].serviceLog.length; q++) { var sle = parsed.watches[w].serviceLog[q]; if (sle && Array.isArray(sle.receipts)) sle.receipts = await fill(sle.receipts); }
             }
             return parsed;
         }
@@ -3303,7 +3334,7 @@
             input.value = '';
         }
 
-        var currentTempService = [], searchQuery = '', dragState = null, svcNotified = false;
+        var currentTempService = [], currentSvcReceipts = [], searchQuery = '', dragState = null, svcNotified = false;
         var sortMode = (function() { try { return localStorage.getItem('wv_sort') || 'custom'; } catch (e) { return 'custom'; } })();
 
         // ----- in-app dialogs & toasts -----
@@ -3361,31 +3392,53 @@
         // ----- service history -----
         function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
         function addServiceEntry() {
-            if (!proGate('The service history log')) return;
+            if (!proGate('The service information log')) return;
             var date = document.getElementById('svcDate').value || todayStr();
             var note = document.getElementById('svcNote').value.trim();
             var cost = document.getElementById('svcCost').value;
             var next = document.getElementById('svcNext').value;
-            if (!note && !cost && !next) { toast('Enter what was done, a cost or a next-due date.'); return; }
-            currentTempService.push({ id: Date.now() + currentTempService.length, date: date, note: note, cost: cost, next: next });
-            ['svcDate', 'svcNote', 'svcCost', 'svcNext'].forEach(function(id) { document.getElementById(id).value = ''; });
+            var place = document.getElementById('svcPlace').value.trim();
+            if (!note && !cost && !next && !place && !currentSvcReceipts.length) { toast('Enter notes, where, the price paid, a receipt or a next-due date.'); return; }
+            currentTempService.push({ id: Date.now() + currentTempService.length, date: date, note: note, cost: cost, next: next, place: place, receipts: currentSvcReceipts.slice() });
+            ['svcDate', 'svcNote', 'svcCost', 'svcNext', 'svcPlace'].forEach(function(id) { document.getElementById(id).value = ''; });
+            currentSvcReceipts = []; renderSvcReceiptPreview();
             renderServiceList();
         }
         function flushServiceInputs() {
-            if (document.getElementById('svcNote').value.trim() || document.getElementById('svcCost').value || document.getElementById('svcNext').value) addServiceEntry();
+            if (document.getElementById('svcNote').value.trim() || document.getElementById('svcCost').value || document.getElementById('svcNext').value || document.getElementById('svcPlace').value.trim() || currentSvcReceipts.length) addServiceEntry();
         }
+        async function handleSvcReceipts(e) {
+            var input = e.target, files = Array.from(input.files || []);
+            if (!files.length) return;
+            if (!proGate('Service receipts')) { input.value = ''; return; }
+            var results = await Promise.all(files.map(function(f) { return new Promise(function(res) { compressImage(f, res); }); }));
+            var failed = 0;
+            results.forEach(function(x) { if (x) currentSvcReceipts.push(x); else failed++; });
+            input.value = '';
+            renderSvcReceiptPreview();
+            if (failed) toast(failed + " file(s) couldn't be read and were skipped.");
+        }
+        function renderSvcReceiptPreview() {
+            var c = document.getElementById('svcRcptPreview');
+            if (!c) return;
+            c.innerHTML = currentSvcReceipts.map(function(src, i) {
+                return '<div class="relative w-20 h-20 flex-shrink-0 rounded-xl overflow-hidden border border-slate-700 bg-slate-950"><img src="' + esc(src) + '" class="absolute inset-0 w-full h-full object-cover">' +
+                    '<button type="button" onclick="removeSvcReceipt(' + i + ')" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-sm font-bold flex items-center justify-center">&times;</button></div>';
+            }).join('');
+        }
+        function removeSvcReceipt(i) { currentSvcReceipts.splice(i, 1); renderSvcReceiptPreview(); }
         function removeServiceEntry(i) { currentTempService.splice(i, 1); renderServiceList(); }
         function renderServiceList() {
             var c = document.getElementById('serviceList');
             if (!c) return;
             if (!currentTempService.length) { c.innerHTML = '<p class="text-xs text-slate-400">No service entries yet.</p>'; return; }
             c.innerHTML = currentTempService.map(function(e, i) {
-                return '<div class="flex justify-between items-start gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3"><div><div class="text-xs text-slate-400">' + esc(e.date || '') + (e.cost ? ' \u00b7 $' + esc(e.cost) : '') + (e.next ? ' \u00b7 next ' + esc(e.next) : '') + '</div><div class="text-sm text-slate-200">' + esc(e.note || 'Service') + '</div></div><button type="button" onclick="removeServiceEntry(' + i + ')" class="text-red-400 text-xs font-semibold px-2 py-2">Remove</button></div>';
+                return '<div class="flex justify-between items-start gap-2 bg-slate-950 border border-slate-800 rounded-xl p-3"><div><div class="text-xs text-slate-400">' + esc(e.date || '') + (e.cost ? ' \u00b7 $' + esc(e.cost) : '') + (e.next ? ' \u00b7 next ' + esc(e.next) : '') + '</div>' + (e.place ? '<div class="text-xs text-slate-400">' + esc(e.place) + '</div>' : '') + '<div class="text-sm text-slate-200">' + esc(e.note || 'Service') + '</div>' + ((e.receipts || []).length ? '<div class="text-xs text-slate-400">' + e.receipts.length + ' receipt' + (e.receipts.length === 1 ? '' : 's') + '</div>' : '') + '</div><button type="button" onclick="removeServiceEntry(' + i + ')" class="text-red-400 text-xs font-semibold px-2 py-2">Remove</button></div>';
             }).join('');
         }
         function sortedService(w) { return (w.serviceLog || []).slice().sort(function(a, b) { return String(b.date).localeCompare(String(a.date)); }); }
         function serviceText(w) {
-            return sortedService(w).map(function(e) { return (e.date || '') + ' - ' + (e.note || 'Service') + (e.cost ? ' ($' + e.cost + ')' : '') + (e.next ? ' [next due ' + e.next + ']' : ''); }).join('\n');
+            return sortedService(w).map(function(e) { return (e.date || '') + ' - ' + (e.note || 'Service') + (e.place ? ' @ ' + e.place : '') + (e.cost ? ' ($' + e.cost + ')' : '') + (e.next ? ' [next due ' + e.next + ']' : ''); }).join('\n');
         }
         function serviceStatus(w) {
             var nexts = (w.serviceLog || []).map(function(e) { return e.next; }).filter(Boolean).sort();
@@ -3393,17 +3446,43 @@
             var next = nexts[nexts.length - 1], t0 = new Date(todayStr() + 'T00:00:00'), days = Math.round((new Date(next + 'T00:00:00') - t0) / 86400000);
             return { next: next, days: days, overdue: days < 0, soon: days >= 0 && days <= 30 };
         }
+        var currentDetailRcpt = [];
         function renderDetailService(w) {
             var el = document.getElementById('detServiceSection');
             if (!el) return;
-            var log = sortedService(w);
-            if (!log.length) { el.innerHTML = ''; return; }
-            var st = serviceStatus(w), line = '';
-            if (st) line = '<div class="mb-2 text-sm font-semibold ' + (st.overdue ? 'text-red-400' : st.soon ? 'text-amber-400' : 'text-slate-300') + '">Next service: ' + esc(st.next) + (st.overdue ? ' (overdue)' : st.soon ? ' (due soon)' : '') + '</div>';
-            el.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Service History</h4>' + line +
-                '<div class="space-y-3 bg-slate-950 p-3 rounded-2xl border border-slate-800/80">' + log.map(function(e) {
-                    return '<div><div class="text-xs text-slate-400">' + esc(e.date || '') + (e.cost ? ' \u00b7 $' + esc(Number(e.cost).toLocaleString()) : '') + '</div><div class="text-sm text-slate-200">' + esc(e.note || 'Service') + '</div></div>';
-                }).join('') + '</div>';
+            var head = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Service Information</h4>';
+            if (!isPro()) {
+                el.innerHTML = head + '<div class="flex items-center justify-between gap-3 py-2.5"><span class="text-[15px] text-slate-400">Service dates, location and receipts</span><button type="button" onclick="openProModal(\'Service information\')" class="text-[13px] font-semibold text-indigo-400 whitespace-nowrap">Pro \u00b7 Unlock</button></div>';
+                return;
+            }
+            var log = sortedService(w), st = serviceStatus(w);
+            var row = function(l, v, cls) { return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + l + '</span><span class="' + (cls || 'text-slate-100') + ' text-right">' + esc(v) + '</span></div>'; };
+            var rows = row('Last serviced', log.length && log[0].date ? log[0].date : 'N/A');
+            rows += st ? row('Next due', st.next + (st.overdue ? ' (overdue)' : st.soon ? ' (due soon)' : ''), st.overdue ? 'text-red-400' : st.soon ? 'text-amber-400' : 'text-slate-100') : row('Next due', 'N/A');
+            currentDetailRcpt = [];
+            if (!log.length) {
+                rows += row('History', 'None yet');
+                rows += '<div class="py-2.5 text-[15px] text-slate-400">Tap the pencil to add service dates, where it was done and receipts.</div>';
+            } else {
+                rows += log.map(function(e) {
+                    var th = '';
+                    if ((e.receipts || []).length) {
+                        th = '<div class="flex gap-2 overflow-x-auto mt-2">' + e.receipts.map(function(src, k) {
+                            var idx = currentDetailRcpt.length; currentDetailRcpt.push(src);
+                            return '<img src="' + esc(src) + '" onclick="openRcptAt(' + idx + ')" class="w-20 h-20 flex-shrink-0 rounded-xl object-cover border border-slate-700 cursor-pointer" alt="Receipt ' + (k + 1) + '">';
+                        }).join('') + '</div>';
+                    }
+                    return '<div class="py-2.5"><div class="flex justify-between gap-4 text-[15px]"><span class="text-slate-100">' + esc(e.date || 'No date') + '</span><span class="text-slate-400">' + (e.cost ? 'Paid $' + esc(Number(e.cost).toLocaleString()) : '') + '</span></div>' +
+                        (e.place ? '<div class="text-sm text-slate-400">' + esc(e.place) + '</div>' : '') +
+                        '<div class="text-sm text-slate-200 whitespace-pre-wrap">' + esc(e.note || 'Service') + '</div>' + th + '</div>';
+                }).join('');
+            }
+            el.innerHTML = head + '<div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' + rows + '</div>';
+        }
+        function openRcptAt(i) {
+            if (!currentDetailRcpt[i]) return;
+            lb.list = currentDetailRcpt.slice(); lb.idx = i;
+            openLightbox(currentDetailRcpt[i]);
         }
 
         // ----- search / sort -----
