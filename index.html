@@ -407,6 +407,7 @@
                     <div class="text-xl font-semibold text-white mt-2">Most worn watches</div>
                     <div id="wearStatsSub" class="text-sm text-slate-400 mb-3"></div>
                     <div class="seg mb-3"><button type="button" data-wr="all" onclick="setWearRange('all')">All time</button><button type="button" data-wr="365" onclick="setWearRange('365')">1 year</button><button type="button" data-wr="90" onclick="setWearRange('90')">90 days</button></div>
+                    <div class="seg mb-3"><button type="button" data-wv="bars" onclick="setWearView('bars')">Bars</button><button type="button" data-wv="donut" onclick="setWearView('donut')">Donut</button></div>
                     <div id="wearStatsBars"></div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -425,9 +426,10 @@
     <!-- Lightbox Modal (swipe / pinch) -->
     <div id="lightboxModal" class="hidden fixed inset-0 bg-black/95 z-[100] items-center justify-center overflow-hidden" style="touch-action:none">
         <button type="button" onclick="closeLightbox()" class="absolute top-4 right-4 bg-slate-800 text-white w-11 h-11 rounded-full font-bold text-xl flex items-center justify-center shadow-lg z-10">&times;</button>
-        <div id="lbCount" class="absolute top-6 left-1/2 -translate-x-1/2 text-sm text-slate-300 z-10"></div>
-        <button type="button" id="lbPrev" onclick="lbStep(-1)" class="absolute left-2 top-1/2 -translate-y-1/2 bg-slate-800/70 text-white w-10 h-10 rounded-full text-xl z-10">&lsaquo;</button>
-        <button type="button" id="lbNext" onclick="lbStep(1)" class="absolute right-2 top-1/2 -translate-y-1/2 bg-slate-800/70 text-white w-10 h-10 rounded-full text-xl z-10">&rsaquo;</button>
+        <div id="lbBar" class="absolute left-0 right-0 flex flex-col items-center z-10 pointer-events-none" style="bottom:max(22px,env(safe-area-inset-bottom))">
+            <div id="lbHint" class="text-xs text-slate-300 mb-2">Swipe to view images</div>
+            <div id="lbDots" class="flex items-center gap-2"></div>
+        </div>
         <img id="lightboxImg" src="" draggable="false" class="max-w-full max-h-full object-contain select-none" style="touch-action:none">
     </div>
 
@@ -1131,6 +1133,11 @@
             document.getElementById('detShareBtn').onclick = function() { closeDetailModal(); openShareModal(w.id); };
 
             document.getElementById('detailModal').classList.remove('hidden');
+            if (w.images && w.images.length) {
+                imgContainer.style.scrollSnapType = 'none';
+                imgContainer.scrollLeft = 0;
+                requestAnimationFrame(function() { imgContainer.scrollLeft = 0; imgContainer.style.scrollSnapType = ''; updateDetailDots(0); });
+            }
         }
 
         function closeDetailModal() {
@@ -1167,20 +1174,13 @@
         function lbReset() { lb.scale = 1; lb.tx = 0; lb.ty = 0; lbApply(); }
         function lbShow() {
             document.getElementById('lightboxImg').src = lb.list[lb.idx];
-            document.getElementById('lbCount').textContent = lb.list.length > 1 ? (lb.idx + 1) + ' / ' + lb.list.length : '';
-            document.getElementById('lbPrev').style.visibility = lb.idx > 0 ? 'visible' : 'hidden';
-            document.getElementById('lbNext').style.visibility = lb.idx < lb.list.length - 1 ? 'visible' : 'hidden';
+            var many = lb.list.length > 1, dots = '';
+            document.getElementById('lbBar').style.display = many ? '' : 'none';
+            for (var k = 0; k < lb.list.length && many; k++) dots += '<span class="h-2 rounded-full ' + (k === lb.idx ? 'w-5 bg-indigo-400' : 'w-2 bg-slate-500') + '"></span>';
+            document.getElementById('lbDots').innerHTML = dots;
             lbReset();
         }
-        var lbTimer = null;
-        function lbPing() {
-            var ids = ['lbPrev', 'lbNext', 'lbCount'];
-            ids.forEach(function(id) { var el = document.getElementById(id); el.style.opacity = 1; el.style.pointerEvents = ''; });
-            clearTimeout(lbTimer);
-            lbTimer = setTimeout(function() {
-                ids.forEach(function(id) { var el = document.getElementById(id); el.style.opacity = 0; el.style.pointerEvents = 'none'; });
-            }, 2000);
-        }
+        function lbPing() {}
         function lbStep(d) {
             var n = lb.idx + d;
             if (n < 0 || n >= lb.list.length) return;
@@ -1784,12 +1784,16 @@
             if (nt) nt.textContent = IS_NATIVE ? 'Saves your backup file to Documents/WatchVault by itself once a week.' : 'Shows a reminder to back up once a week.';
             if (tt) tt.textContent = IS_NATIVE ? 'Weekly auto-backup' : 'Weekly backup reminder';
         }
-        var wearRange = 'all';
+        var wearRange = 'all', wearView = 'bars';
+        try { wearView = localStorage.getItem('wv_wearview') === 'donut' ? 'donut' : 'bars'; } catch (e) {}
+        function setWearView(v) { wearView = v; try { localStorage.setItem('wv_wearview', v); } catch (e) {} renderWearStats(); }
+        var DONUT_COLS = ['#a8c7fa', '#7fd1b9', '#f2b880', '#d6a2e8', '#f0908f'];
         function setWearRange(r) { wearRange = r; renderWearStats(); }
         function renderWearStats() {
             var box = document.getElementById('wearStatsBars'), sub = document.getElementById('wearStatsSub');
             if (!box) return;
             Array.prototype.forEach.call(document.querySelectorAll('[data-wr]'), function(b) { b.classList.toggle('on', b.dataset.wr === wearRange); });
+            Array.prototype.forEach.call(document.querySelectorAll('[data-wv]'), function(b) { b.classList.toggle('on', b.dataset.wv === wearView); });
             var cutoff = '';
             if (wearRange !== 'all') { var d = new Date(); d.setDate(d.getDate() - Number(wearRange)); cutoff = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
             var rows = [], total = 0;
@@ -1802,6 +1806,20 @@
             rows.sort(function(a, b) { return b.n - a.n; });
             sub.textContent = total ? total + ' wear' + (total === 1 ? '' : 's') + ' logged' + (wearRange === 'all' ? '' : ' in this period') : 'Nothing logged yet';
             if (!rows.length) { box.innerHTML = '<div class="text-sm text-slate-400 py-3">Open a watch and tap "Wore it today" to start building this chart.</div>'; return; }
+            if (wearView === 'donut') {
+                var topD = rows.slice(0, 5), shown = topD.reduce(function(a, r) { return a + r.n; }, 0), otherN = total - shown;
+                var segs = topD.map(function(r, i) { return { label: (r.w.brand || '') + ' ' + (r.w.model || ''), n: r.n, c: DONUT_COLS[i] }; });
+                if (otherN > 0) segs.push({ label: 'Other', n: otherN, c: '#6b6b76' });
+                var C = 2 * Math.PI * 70, off = 0, arcs = '';
+                segs.forEach(function(g) {
+                    var len = g.n / total * C, gap = segs.length > 1 ? 2 : 0;
+                    arcs += '<circle cx="95" cy="95" r="70" stroke="' + g.c + '" stroke-dasharray="' + Math.max(0, len - gap).toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '"/>';
+                    off += len;
+                });
+                box.innerHTML = '<div style="display:flex;justify-content:center;margin-bottom:12px"><svg width="190" height="190" viewBox="0 0 190 190" role="img" aria-label="Donut chart of wears per watch"><g transform="rotate(-90 95 95)" fill="none" stroke-width="26">' + arcs + '</g><text x="95" y="93" text-anchor="middle" font-size="30" font-weight="500" fill="#fff">' + total + '</text><text x="95" y="113" text-anchor="middle" font-size="12" fill="#9a9aa5">wears</text></svg></div>' +
+                    segs.map(function(g) { return '<div style="display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px" class="text-white"><span style="width:12px;height:12px;border-radius:50%;background:' + g.c + ';flex:none"></span><span class="truncate" style="flex:1;min-width:0">' + esc(g.label) + '</span><span class="text-slate-400" style="flex:none">' + Math.round(g.n / total * 100) + '%</span></div>'; }).join('');
+                return;
+            }
             var top = rows.slice(0, 5), max = top[0].n;
             box.innerHTML = top.map(function(r, i) {
                 var w = r.w, pct = Math.max(6, Math.round(r.n / max * 100));
