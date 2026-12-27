@@ -433,15 +433,10 @@
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1" id="autoBkTitle">Weekly auto-backup</div>
                     <div class="text-xs text-slate-400 mb-2" id="autoBkNote"></div>
                     <div class="seg"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div>
-                    <div id="cloudBox" class="hidden">
-                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">Cloud backup <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
-                        <div class="text-xs text-slate-400 mb-2">Keeps a second copy in your own cloud, such as Google Drive, in case you move to a new phone. Choose the location once; it updates by itself every week.</div>
-                        <div id="cloudStatus" class="text-sm text-slate-200 mb-2"></div>
-                        <div class="flex gap-2">
-                            <button type="button" id="cloudPickBtn" onclick="cloudChoose()" class="flex-1 h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[14px]">Choose location</button>
-                            <button type="button" id="cloudNowBtn" onclick="cloudNow()" class="flex-1 h-11 rounded-full bg-indigo-600 font-medium text-[14px]">Back up now</button>
-                        </div>
-                        <div class="text-xs text-slate-400 mt-2">On a new phone: install Watch Vault, then tap Import and choose this file from Drive.</div>
+                    <div id="destBox" class="hidden">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">Where backups go</div>
+                        <div class="seg"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone folder</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Choose each time</button></div>
+                        <div id="destNote" class="text-xs text-slate-400 mt-2"></div>
                     </div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -2025,7 +2020,7 @@
             }).join('');
         }
         function openSettings() {
-            renderCloudBox();
+            renderBackupDest();
             renderProfilesCard();
             renderProCard();
             renderSettingsToggles();
@@ -2221,7 +2216,7 @@
             toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
-        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF)', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Cloud backup to your own Google Drive or other cloud', 'Service history log'];
+        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF)', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
             document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
@@ -2548,74 +2543,24 @@
 
         // ----- weekly auto-backup -----
 
-        // ----- cloud backup folder (phone app): one file in the person's own cloud, overwritten each time -----
-        function cloudLast() { try { return Number(localStorage.getItem('wv_cloud_last')) || 0; } catch (e) { return 0; } }
-        function cloudName() { try { return localStorage.getItem('wv_cloud_name') || ''; } catch (e) { return ''; } }
-        async function renderCloudBox() {
-            var box = document.getElementById('cloudBox');
+        // ----- where backups go (phone app): a fixed phone folder, or the share sheet so you can pick Google Drive etc. each time -----
+        function backupDest() { try { return localStorage.getItem('wv_backup_dest') === 'share' ? 'share' : 'docs'; } catch (e) { return 'docs'; } }
+        function setBackupDest(v) { try { localStorage.setItem('wv_backup_dest', v); } catch (e) {} renderBackupDest(); }
+        function renderBackupDest() {
+            var box = document.getElementById('destBox');
             if (!box) return;
             box.classList.toggle('hidden', !IS_NATIVE);
-            if (!IS_NATIVE) return;
-            var st = document.getElementById('cloudStatus'), nowBtn = document.getElementById('cloudNowBtn'), pickBtn = document.getElementById('cloudPickBtn');
-            var set = false, name = cloudName();
-            try { var bf = getBackupPlugin(); if (bf && bf.cloudInfo) { var inf = await bf.cloudInfo(); set = !!(inf && inf.set); if (inf && inf.name) name = inf.name; } } catch (e) {}
-            if (!isPro()) { st.textContent = 'Pro feature. Unlock Pro to use it.'; nowBtn.classList.add('hidden'); pickBtn.textContent = 'Unlock Pro (test)'; pickBtn.onclick = function() { openProModal('Cloud backup'); }; return; }
-            pickBtn.onclick = cloudChoose;
-            nowBtn.classList.toggle('hidden', !set);
-            pickBtn.textContent = set ? 'Change location' : 'Choose location';
-            var t = cloudLast();
-            var er = ''; try { er = localStorage.getItem('wv_cloud_err') || ''; } catch (e) {}
-            st.textContent = set ? ('Saving to: ' + (name || 'your chosen location') + (t ? ' \u00b7 last copy ' + new Date(t).toLocaleDateString() : ' \u00b7 no copy yet') + (er ? '\nLast problem: ' + er : '')) : 'Not set up yet.';
-            st.style.whiteSpace = 'pre-line';
-        }
-        async function cloudBackup(pick) {
-            if (!proGate('Cloud backup')) return false;
-            if (shareBusy) return false;
-            var bf = getBackupPlugin();
-            if (!IS_NATIVE || !bf || !bf.cloudSave) { toast('Cloud backup works in the phone app.'); return false; }
-            shareBusy = true;
-            toast('Backing up, please wait...');
-            try {
-                var json = await backupJson();
-                var r = await bf.cloudSave({ data: json, fileName: 'watch-vault-cloud-backup.json', pick: !!pick });
-                if (r && r.needsPick) { shareBusy = false; return await cloudBackup(true); }
-                if (r && r.saved) {
-                    try { localStorage.setItem('wv_cloud_last', String(Date.now())); localStorage.setItem('wv_cloud_name', r.name || ''); localStorage.removeItem('wv_cloud_err'); } catch (e) {}
-                    toast('Cloud backup saved' + (r.name ? ': ' + r.name : ''));
-                    return true;
-                }
-                if (r && r.cancelled) { toast('No location chosen.'); return false; }
-                if (r && r.error) {
-                    try { localStorage.setItem('wv_cloud_err', r.error); if (r.name) localStorage.setItem('wv_cloud_name', r.name); } catch (e) {}
-                    toast('Could not save the cloud copy: ' + r.error);
-                }
-                return false;
-            } catch (e) { try { localStorage.setItem('wv_cloud_err', String((e && e.message) || e)); } catch (e2) {} toast('Cloud backup failed: ' + ((e && e.message) || e)); return false; }
-            finally { shareBusy = false; renderCloudBox(); }
-        }
-        function cloudChoose() { return cloudBackup(true); }
-        function cloudNow() { return cloudBackup(false); }
-        // once a week, quietly refresh the cloud copy (a reminder appears if the location stopped working)
-        async function cloudAutoCheck() {
-            if (!IS_NATIVE || !isPro() || !watches.length && !allWatchesList().length) return;
-            var bf = getBackupPlugin();
-            if (!bf || !bf.cloudInfo) return;
-            try {
-                var inf = await bf.cloudInfo();
-                if (!inf || !inf.set) return;
-                var t = cloudLast();
-                if (t && Date.now() - t < 7 * 86400000) return;
-                var json = await backupJson();
-                var r = await bf.cloudSave({ data: json, fileName: 'watch-vault-cloud-backup.json', pick: false });
-                if (r && r.saved) { try { localStorage.setItem('wv_cloud_last', String(Date.now())); } catch (e) {} }
-                else toast('Your cloud backup needs attention. Open Settings to choose the location again.');
-            } catch (e) { toast('Your cloud backup needs attention. Open Settings to choose the location again.'); }
+            var d = backupDest();
+            Array.prototype.forEach.call(box.querySelectorAll('[data-dest]'), function(b) { b.classList.toggle('on', b.dataset.dest === d); });
+            document.getElementById('destNote').textContent = d === 'docs'
+                ? 'Saved to Documents/WatchVault on this phone, and updated each time.'
+                : 'A share sheet opens each time so you can pick Google Drive, email, or any other app. The weekly auto-backup then shows a reminder instead of saving silently.';
         }
         async function autoBackupCheck() {
             if (!autoBackupOn() || !watches.length) return;
             var t = getLastBackup();
             if (t && Date.now() - t < 7 * 86400000) return;
-            if (IS_NATIVE) {
+            if (IS_NATIVE && backupDest() !== 'share') {
                 try {
                     var bf = getBackupPlugin();
                     if (bf && bf.saveToDocuments) {
@@ -2627,7 +2572,7 @@
             }
             toast('Time for your weekly backup', 'Back up now', function() { exportBackup(); });
         }
-        document.addEventListener('DOMContentLoaded', function() { setTimeout(autoBackupCheck, 4000); setTimeout(cloudAutoCheck, 9000); });
+        document.addEventListener('DOMContentLoaded', function() { setTimeout(autoBackupCheck, 4000); });
 
         // ----- insurance report (multi-page PDF) -----
         function buildPdfFromJpegs(pages) {
@@ -2766,7 +2711,7 @@
 
         async function nativeExportBackup() {
             var json = await backupJson();
-            var bf = getBackupPlugin();
+            var bf = backupDest() === 'share' ? null : getBackupPlugin();
             if (bf) {
                 // 1) preferred: one file in Documents/WatchVault that is simply overwritten each time
                 try {
