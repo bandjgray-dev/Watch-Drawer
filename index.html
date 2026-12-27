@@ -466,6 +466,14 @@
         </div>
     </div>
 
+    <div id="busyOverlay" class="hidden fixed inset-0 bg-black/70 z-[400] items-center justify-center p-6">
+        <style>@keyframes wvspin { to { transform: rotate(360deg); } }</style>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl px-6 py-5 flex flex-col items-center gap-3" style="min-width:220px">
+            <div style="width:34px;height:34px;border-radius:50%;border:4px solid rgba(148,163,184,.3);border-top-color:var(--acc);animation:wvspin .8s linear infinite"></div>
+            <div id="busyMsg" class="text-[15px] text-slate-100 text-center"></div>
+        </div>
+    </div>
+
     <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950 z-[300] overflow-y-auto">
         <div class="max-w-md mx-auto px-5 py-8">
             <div class="text-center mb-5">
@@ -2251,6 +2259,8 @@
         // ----- Watch Vault Pro (TEST BUILD: the unlock is a pretend purchase kept on this phone; the Play Store version will ask Google Play instead) -----
         var PRO_LIMIT = 15;
         function isPro() { try { return localStorage.getItem('wv_pro') === '1'; } catch (e) { return false; } }
+        function showBusy(msg) { var o = document.getElementById('busyOverlay'); document.getElementById('busyMsg').textContent = msg || 'Working...'; o.classList.remove('hidden'); o.classList.add('flex'); }
+        function hideBusy() { var o = document.getElementById('busyOverlay'); if (!o) return; o.classList.add('hidden'); o.classList.remove('flex'); }
         // ----- first-run welcome -----
         var WELCOME_ROWS = [
             ['Watches', 'Up to ' + PRO_LIMIT, 'Unlimited'],
@@ -3056,8 +3066,9 @@
 
         async function nativeExportBackup() {
             var z = null;
-            try { toast('Preparing backup...'); } catch (e) {}
+            showBusy('Preparing backup...');
             try { z = await makeZipInCache(); } catch (e) { console.error(e); }
+            hideBusy();
             if (z) {
                 if (backupDest() !== 'share') {
                     try {
@@ -3351,6 +3362,7 @@
             if (!file) return;
             (async function() {
                 try {
+                    showBusy('Reading backup...');
                     var parsed = await readBackupFile(file);
                     var raw = Array.isArray(parsed) ? parsed : parsed.watches;
                     if (!Array.isArray(raw)) throw new Error('No watches array');
@@ -3359,6 +3371,7 @@
                     var cfs = (!Array.isArray(parsed) && Array.isArray(parsed.customFields)) ? parsed.customFields.map(String).filter(Boolean) : [];
                     imported.forEach(function(w) { Object.keys(w.customFields || {}).forEach(function(k) { if (cfs.indexOf(k) === -1) cfs.push(k); }); });
                     var impProfiles = (!Array.isArray(parsed) && Array.isArray(parsed.profiles)) ? cleanProfiles(parsed.profiles) : null;
+                    hideBusy();
                     var merge = await uiConfirm("Import " + imported.length + " watches" + (impProfiles && impProfiles.length > 1 ? " from " + impProfiles.length + " profiles" : "") + ".\nMerge them into your current collection? (Same-ID watches are updated.)", "Merge");
                     var replace = false;
                     if (!merge) { replace = await uiConfirm("Replace your whole collection with this backup instead?", "Replace", true); if (!replace) return; }
@@ -3380,11 +3393,13 @@
                         cats.forEach(function(c) { if (allCategories.indexOf(c) === -1) allCategories.push(c); });
                         cfs.forEach(function(f) { if (customFieldDefs.indexOf(f) === -1) customFieldDefs.push(f); });
                     }
+                    showBusy('Importing ' + imported.length + ' watch' + (imported.length === 1 ? '' : 'es') + '...');
                     var ok = await saveVaultData();
+                    hideBusy();
                     renderCategoryFilters();
                     render();
                     if (ok) toast("Collection imported!");
-                } catch (err) { console.error(err); toast("Could not read that backup file."); }
+                } catch (err) { hideBusy(); console.error(err); toast("Could not read that backup file."); }
             })();
             input.value = '';
         }
