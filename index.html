@@ -62,6 +62,8 @@
         .swatch.on { border-color: #ffffff; }
         html.light .swatch.on { border-color: #0f172a; }
         .seg { display: flex; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; overflow: hidden; }
+        .seg.sm { flex: none; }
+        .seg.sm button { padding: 6px 14px; font-size: 13px; }
         .seg button { flex: 1; padding: 11px 12px; font-size: 14px; font-weight: 500; color: #c9cfdd; }
         .det > summary { list-style: none; }
         .det > summary::-webkit-details-marker { display: none; }
@@ -430,13 +432,11 @@
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Backup</div>
                     <div class="flex items-center justify-between gap-1"><div id="backupStatus" class="min-w-0 text-xs leading-tight text-slate-400"></div><div class="flex flex-none items-center"><button type="button" aria-label="Export backup" onclick="exportBackup()" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-[13px] font-medium text-indigo-400 rounded-full active:bg-slate-900"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14"/></svg>Export</button><button type="button" aria-label="Import backup" onclick="document.getElementById('importFile').click()" class="inline-flex items-center gap-1.5 px-2.5 py-2 text-[13px] font-medium text-indigo-400 rounded-full active:bg-slate-900"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0l-4-4m4 4l4-4M5 20h14"/></svg>Import</button></div></div>
                     <input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)">
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1" id="autoBkTitle">Weekly auto-backup</div>
-                    <div class="text-xs text-slate-400 mb-2" id="autoBkNote"></div>
-                    <div class="seg"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div>
+                    <div class="flex items-center justify-between gap-3 mt-4"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100" id="autoBkTitle">Weekly auto-backup</div><div class="text-xs text-slate-400" id="autoBkNote"></div></div>
+                        <div class="seg sm"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div></div>
                     <div id="destBox" class="hidden">
-                        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-1">Where backups go</div>
-                        <div class="seg"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone folder</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Choose each time</button></div>
-                        <div id="destNote" class="text-xs text-slate-400 mt-2"></div>
+                        <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Backup destination</div><div id="destNote" class="text-xs text-slate-400"></div></div>
+                            <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Share</button></div></div>
                     </div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -1967,7 +1967,7 @@
             }
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !IS_NATIVE); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
-            if (nt) nt.textContent = !isPro() ? 'Pro feature. Unlock Pro to turn this on.' : IS_NATIVE ? 'Saves your backup file to Documents/WatchVault by itself once a week.' : 'Shows a reminder to back up once a week.';
+            if (nt) nt.textContent = !isPro() ? 'Pro feature' : IS_NATIVE ? 'Saves by itself once a week' : 'Reminder once a week';
             if (tt) tt.textContent = IS_NATIVE ? 'Weekly auto-backup' : 'Weekly backup reminder';
         }
         var wearRange = 'all', wearView = 'bars';
@@ -2553,8 +2553,8 @@
             var d = backupDest();
             Array.prototype.forEach.call(box.querySelectorAll('[data-dest]'), function(b) { b.classList.toggle('on', b.dataset.dest === d); });
             document.getElementById('destNote').textContent = d === 'docs'
-                ? 'Saved to Documents/WatchVault on this phone, and updated each time.'
-                : 'A share sheet opens each time so you can pick Google Drive, email, or any other app. The weekly auto-backup then shows a reminder instead of saving silently.';
+                ? 'Documents/WatchVault on this phone'
+                : 'Share sheet: Drive, email, any app';
         }
         async function autoBackupCheck() {
             if (!autoBackupOn() || !watches.length) return;
