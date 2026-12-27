@@ -435,8 +435,8 @@
                     <div class="flex items-center justify-between gap-3 mt-4"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100" id="autoBkTitle">Weekly auto-backup</div><div class="text-xs text-slate-400" id="autoBkNote"></div></div>
                         <div class="seg sm"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div></div>
                     <div id="destBox" class="hidden">
-                        <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Backup destination</div><div id="destNote" class="text-xs text-slate-400"></div></div>
-                            <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Share</button></div></div>
+                        <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Back up to</div><div id="destNote" class="text-xs text-slate-400"></div></div>
+                            <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Drive / other</button></div></div>
                     </div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -2554,8 +2554,8 @@
             var d = backupDest();
             Array.prototype.forEach.call(box.querySelectorAll('[data-dest]'), function(b) { b.classList.toggle('on', b.dataset.dest === d); });
             document.getElementById('destNote').textContent = d === 'docs'
-                ? 'Documents/WatchVault on this phone'
-                : 'Share sheet: Drive, email, any app';
+                ? 'Documents/WatchVault folder'
+                : 'You pick the app each time';
         }
         async function autoBackupCheck() {
             if (!autoBackupOn() || !watches.length) return;
