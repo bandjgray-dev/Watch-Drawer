@@ -219,37 +219,68 @@ public class BackupFilePlugin extends Plugin {
     private String displayName(Uri uri) {
         try (Cursor c = getContext().getContentResolver().query(uri, new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
             if (c != null && c.moveToFirst()) return c.getString(0);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             // ignore
         }
         return "";
     }
 
+    // writes in 1M-character pieces on a background thread; returns null when fine, otherwise the reason
+    private String writeSafe(Uri uri, String data) {
+        try (OutputStream os = getContext().getContentResolver().openOutputStream(uri, "wt")) {
+            if (os == null) return "Could not open that location";
+            java.io.BufferedOutputStream bos = new java.io.BufferedOutputStream(os, 65536);
+            int n = data.length();
+            int step = 1 << 20;
+            int i = 0;
+            while (i < n) {
+                int end = Math.min(n, i + step);
+                if (end < n && Character.isHighSurrogate(data.charAt(end - 1))) end--;
+                bos.write(data.substring(i, end).getBytes(StandardCharsets.UTF_8));
+                i = end;
+            }
+            bos.flush();
+            return null;
+        } catch (Throwable t) {
+            String m = t.getMessage();
+            return (m != null && m.length() > 0) ? m : t.toString();
+        }
+    }
+
     @PluginMethod
-    public void cloudSave(PluginCall call) {
-        String data = call.getString("data");
+    public void cloudSave(final PluginCall call) {
+        final String data = call.getString("data");
         if (data == null) {
             call.reject("No data");
             return;
         }
-        JSObject ret = new JSObject();
         boolean pick = Boolean.TRUE.equals(call.getBoolean("pick", false));
-        String saved = prefs().getString(CKEY, null);
+        final String saved = prefs().getString(CKEY, null);
         if (!pick && saved != null) {
-            if (write(Uri.parse(saved), data)) {
-                ret.put("saved", true);
-                ret.put("name", displayName(Uri.parse(saved)));
-                call.resolve(ret);
-                return;
-            }
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String err = writeSafe(Uri.parse(saved), data);
+                    JSObject ret = new JSObject();
+                    if (err == null) {
+                        ret.put("saved", true);
+                        ret.put("name", displayName(Uri.parse(saved)));
+                    } else {
+                        ret.put("saved", false);
+                        ret.put("error", err);
+                    }
+                    call.resolve(ret);
+                }
+            }).start();
+            return;
         }
         if (!pick) {
+            JSObject ret = new JSObject();
             ret.put("saved", false);
             ret.put("needsPick", true);
             call.resolve(ret);
             return;
         }
-        prefs().edit().remove(CKEY).apply();
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/json");
@@ -259,30 +290,39 @@ public class BackupFilePlugin extends Plugin {
     }
 
     @ActivityCallback
-    private void cloudPickResult(PluginCall call, ActivityResult result) {
+    private void cloudPickResult(final PluginCall call, ActivityResult result) {
         if (call == null) return;
-        JSObject ret = new JSObject();
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            JSObject ret = new JSObject();
             ret.put("saved", false);
             ret.put("cancelled", true);
             call.resolve(ret);
             return;
         }
-        Uri uri = result.getData().getData();
+        final Uri uri = result.getData().getData();
         try {
             getContext().getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             // still usable for this session
         }
-        String data = call.getString("data");
-        if (data != null && write(uri, data)) {
-            prefs().edit().putString(CKEY, uri.toString()).apply();
-            ret.put("saved", true);
-            ret.put("name", displayName(uri));
-            call.resolve(ret);
-        } else {
-            call.reject("Could not write to that location");
-        }
+        // remember the location straight away, even if the first copy is slow or fails
+        prefs().edit().putString(CKEY, uri.toString()).apply();
+        final String data = call.getString("data");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String err = data == null ? "No data" : writeSafe(uri, data);
+                JSObject ret = new JSObject();
+                ret.put("name", displayName(uri));
+                if (err == null) {
+                    ret.put("saved", true);
+                } else {
+                    ret.put("saved", false);
+                    ret.put("error", err);
+                }
+                call.resolve(ret);
+            }
+        }).start();
     }
 
     @PluginMethod

@@ -2564,7 +2564,9 @@
             nowBtn.classList.toggle('hidden', !set);
             pickBtn.textContent = set ? 'Change location' : 'Choose location';
             var t = cloudLast();
-            st.textContent = set ? ('Saving to: ' + (name || 'your chosen location') + (t ? ' \u00b7 last copy ' + new Date(t).toLocaleDateString() : ' \u00b7 no copy yet')) : 'Not set up yet.';
+            var er = ''; try { er = localStorage.getItem('wv_cloud_err') || ''; } catch (e) {}
+            st.textContent = set ? ('Saving to: ' + (name || 'your chosen location') + (t ? ' \u00b7 last copy ' + new Date(t).toLocaleDateString() : ' \u00b7 no copy yet') + (er ? '\nLast problem: ' + er : '')) : 'Not set up yet.';
+            st.style.whiteSpace = 'pre-line';
         }
         async function cloudBackup(pick) {
             if (!proGate('Cloud backup')) return false;
@@ -2578,13 +2580,17 @@
                 var r = await bf.cloudSave({ data: json, fileName: 'watch-vault-cloud-backup.json', pick: !!pick });
                 if (r && r.needsPick) { shareBusy = false; return await cloudBackup(true); }
                 if (r && r.saved) {
-                    try { localStorage.setItem('wv_cloud_last', String(Date.now())); localStorage.setItem('wv_cloud_name', r.name || ''); } catch (e) {}
+                    try { localStorage.setItem('wv_cloud_last', String(Date.now())); localStorage.setItem('wv_cloud_name', r.name || ''); localStorage.removeItem('wv_cloud_err'); } catch (e) {}
                     toast('Cloud backup saved' + (r.name ? ': ' + r.name : ''));
                     return true;
                 }
-                if (r && r.cancelled) toast('No location chosen.');
+                if (r && r.cancelled) { toast('No location chosen.'); return false; }
+                if (r && r.error) {
+                    try { localStorage.setItem('wv_cloud_err', r.error); if (r.name) localStorage.setItem('wv_cloud_name', r.name); } catch (e) {}
+                    toast('Could not save the cloud copy: ' + r.error);
+                }
                 return false;
-            } catch (e) { toast('Cloud backup failed: ' + ((e && e.message) || e)); return false; }
+            } catch (e) { try { localStorage.setItem('wv_cloud_err', String((e && e.message) || e)); } catch (e2) {} toast('Cloud backup failed: ' + ((e && e.message) || e)); return false; }
             finally { shareBusy = false; renderCloudBox(); }
         }
         function cloudChoose() { return cloudBackup(true); }
