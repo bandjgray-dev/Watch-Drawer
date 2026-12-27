@@ -450,8 +450,9 @@
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Reports</div>
-                    <div class="text-xs text-slate-400 mb-3">A PDF of every watch you own (sold watches left out) with cover photo, serial number, purchase price and value. Handy for insurance.</div>
+                    <div class="text-xs text-slate-400 mb-3">Insurance report: a PDF of every watch you own (sold left out) with photo, serial, price and value. Spreadsheet: every watch in the current profile as an Excel file, with totals.</div>
                     <button type="button" id="insBtn" onclick="makeInsuranceReport(this)" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] active:scale-95 transition-all">Create insurance report (PDF)</button>
+                    <button type="button" id="xlsBtn" onclick="makeExcelReport(this)" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] mt-2 active:scale-95 transition-all">Create Excel spreadsheet <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:4px">PRO</span></button>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">About and updates</div>
@@ -2216,7 +2217,7 @@
             toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
-        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF)', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
+        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
             document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
@@ -2602,6 +2603,115 @@
             return out;
         }
         function money0(v) { var n = Number(v); return isFinite(n) && String(v).trim() !== '' ? '$' + n.toLocaleString() : ''; }
+
+        // ----- Excel spreadsheet report (a real .xlsx file built here, no add-ons needed) -----
+        var CRC_T = null;
+        function crc32(u8) {
+            if (!CRC_T) { CRC_T = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
+            var crc = 0xFFFFFFFF;
+            for (var i = 0; i < u8.length; i++) crc = CRC_T[(crc ^ u8[i]) & 255] ^ (crc >>> 8);
+            return (crc ^ 0xFFFFFFFF) >>> 0;
+        }
+        function zipStore(files) {
+            var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+            function u16(v) { return [v & 255, (v >>> 8) & 255]; }
+            function u32(v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+            files.forEach(function(f) {
+                var name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+                var head = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0));
+                parts.push(new Uint8Array(head), name, data);
+                central.push({ name: name, crc: crc, size: data.length, off: offset });
+                offset += head.length + name.length + data.length;
+            });
+            var cdStart = offset, cdSize = 0;
+            central.forEach(function(c) {
+                var h = [].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c.crc), u32(c.size), u32(c.size), u16(c.name.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.off));
+                parts.push(new Uint8Array(h), c.name); cdSize += h.length + c.name.length;
+            });
+            parts.push(new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length), u32(cdSize), u32(cdStart), u16(0))));
+            return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+        function xlsCol(n) { var s = ''; n++; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+        function xlsEsc(t) { return String(t).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+        function xlsNum(v) { var t = String(v == null ? '' : v).replace(/[$,\s]/g, ''); if (t === '') return null; var n = Number(t); return isFinite(n) ? n : null; }
+        function buildXlsx(sheetName, headers, rows, moneyCols, totals) {
+            // rows: arrays of cell values (number or string or ''); styles: 1 header, 2 money, 3 bold money, 4 bold text
+            var cols = headers.length, xml = '', r = 1;
+            function cell(ref, v, st) {
+                if (v === '' || v == null) return st ? '<c r="' + ref + '" s="' + st + '"/>' : '';
+                if (typeof v === 'number') return '<c r="' + ref + '"' + (st ? ' s="' + st + '"' : '') + '><v>' + v + '</v></c>';
+                return '<c r="' + ref + '"' + (st ? ' s="' + st + '"' : '') + ' t="inlineStr"><is><t xml:space="preserve">' + xlsEsc(v) + '</t></is></c>';
+            }
+            xml += '<row r="1">' + headers.map(function(h, i) { return cell(xlsCol(i) + '1', h, 1); }).join('') + '</row>';
+            rows.forEach(function(row) {
+                r++;
+                xml += '<row r="' + r + '">' + row.map(function(v, i) { return cell(xlsCol(i) + r, v, moneyCols.indexOf(i) >= 0 ? 2 : 0); }).join('') + '</row>';
+            });
+            var last = r;
+            (totals || []).forEach(function(t, k) {
+                r += k === 0 ? 2 : 1;
+                var x = '<c r="A' + r + '" s="4" t="inlineStr"><is><t>' + xlsEsc(t.label) + '</t></is></c>';
+                x += '<c r="' + xlsCol(t.col) + r + '" s="3"><f>' + xlsEsc(t.formula.replace(/\{last\}/g, last)) + '</f><v>' + t.value + '</v></c>';
+                xml += '<row r="' + r + '">' + x + '</row>';
+            });
+            var widths = headers.map(function(h, i) { var m = String(h).length; rows.forEach(function(row) { m = Math.max(m, String(row[i] == null ? '' : row[i]).length); }); return Math.min(42, Math.max(9, m + 2)); });
+            var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
+                widths.map(function(w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + xml + '</sheetData><autoFilter ref="A1:' + xlsCol(cols - 1) + last + '"/></worksheet>';
+            var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F3A4F"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>';
+            return zipStore([
+                { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+                { name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+                { name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xlsEsc(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+                { name: 'xl/_rels/workbook.xml.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+                { name: 'xl/styles.xml', data: styles },
+                { name: 'xl/worksheets/sheet1.xml', data: sheet }
+            ]);
+        }
+        async function makeExcelReport(btn) {
+            if (shareBusy) return;
+            if (!proGate('The Excel spreadsheet report')) return;
+            if (!watches.length) { toast('No watches to include.'); return; }
+            shareBusy = true;
+            var label = btn.innerHTML; btn.textContent = 'Please wait...'; btn.disabled = true; btn.classList.add('opacity-60');
+            try {
+                var heads = ['Brand', 'Model', 'Reference', 'Serial number', 'Year', 'Categories', 'Status', 'Movement', 'Case size', 'Case material', 'Lug width', 'Crystal', 'Band', 'Water resistance',
+                    'Purchase date', 'Purchase price', 'Current value', 'Asking price', 'Sale price', 'Times worn', 'Last worn', 'Last service', 'Next service due', 'Warranty provider', 'Warranty expires', 'Documents'];
+                customFieldDefs.forEach(function(n) { heads.push(n); });
+                heads.push('Notes');
+                var rows = watches.map(function(w) {
+                    var st = watchStatus(w), svc = serviceStatus(w), log = (typeof sortedService === 'function') ? sortedService(w) : [];
+                    var money = function(v) { var n = xlsNum(v); return n === null ? '' : n; };
+                    var row = [w.brand || '', w.model || '', w.refNumber || '', w.serialNumber || '', w.dateOfManufacture || '', (w.categories || []).join(', '),
+                        st === 'sold' ? 'Sold' : st === 'forsale' ? 'For sale' : 'Collection', w.movementType || '', w.caseSize || '', w.caseMaterial || '', w.lugWidth || '', w.crystalType || '', w.bandMaterial || '', w.waterResistance || '',
+                        w.purchaseDate || '', money(w.purchasePrice), money(w.currentValue), money(w.askingPrice), money(w.salePrice), (w.wears || []).length, lastWorn(w) || '',
+                        log.length ? (log[0].date || '') : '', svc ? svc.next : '', w.warrantyProvider || '', w.warrantyEnd || '', (w.docs || []).length || ''];
+                    customFieldDefs.forEach(function(n) { row.push((w.customFields || {})[n] || ''); });
+                    row.push(w.description || '');
+                    return row;
+                });
+                var iStat = 6, iBuy = 15, iVal = 16;
+                var sumBuy = 0, sumVal = 0;
+                rows.forEach(function(rw) { if (typeof rw[iBuy] === 'number') sumBuy += rw[iBuy]; if (rw[iStat] !== 'Sold' && typeof rw[iVal] === 'number') sumVal += rw[iVal]; });
+                var totals = [
+                    { label: 'Total purchase price (all watches)', col: iBuy, formula: 'SUM(' + xlsCol(iBuy) + '2:' + xlsCol(iBuy) + '{last})', value: sumBuy },
+                    { label: 'Collection value (sold watches not counted)', col: iVal, formula: 'SUMIF(' + xlsCol(iStat) + '2:' + xlsCol(iStat) + '{last},"<>Sold",' + xlsCol(iVal) + '2:' + xlsCol(iVal) + '{last})', value: sumVal }
+                ];
+                var blob = buildXlsx('Collection', heads, rows, [iBuy, iVal, 17, 18], totals);
+                var pn = (profileName(activeProfile) || 'Collection').replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-') || 'Collection';
+                var fname = 'Watch-Vault-' + pn + '-' + todayStr() + '.xlsx';
+                if (IS_NATIVE) {
+                    var rr = await NP('Filesystem').writeFile({ path: fname, data: await fileToB64(blob), directory: 'CACHE' });
+                    await NP('Share').share({ title: 'Watch collection spreadsheet', files: [rr.uri], dialogTitle: 'Save or share the spreadsheet' });
+                } else {
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+                    toast('Spreadsheet saved');
+                }
+            } catch (e) { if (!isCancel(e)) { console.error(e); toast('Could not create the spreadsheet: ' + ((e && e.message) || e)); } }
+            btn.innerHTML = label; btn.disabled = false; btn.classList.remove('opacity-60');
+            shareBusy = false;
+        }
         async function makeInsuranceReport(btn) {
             if (shareBusy) return;
             if (!proGate('The insurance report')) return;
