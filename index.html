@@ -365,7 +365,7 @@
 
             <div class="px-4 space-y-3">
                 <h2 id="detTitle" class="text-2xl font-bold text-white"></h2>
-                <div class="divide-y divide-slate-800">
+                <div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Estimated value</span><span id="detVal" class="text-emerald-400 text-right font-semibold"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Movement</span><span id="detMovement" class="text-slate-100 text-right"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Model</span><span id="detModelRow" class="text-slate-100 text-right"></span></div>
@@ -1164,7 +1164,7 @@
 
             if (specsData.length) {
                 specSec.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Additional Specifications</h4>' +
-                    '<div class="divide-y divide-slate-800">' +
+                    '<div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' +
                     specsData.map(function(s) {
                         return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + esc(s.label) + '</span><span class="text-slate-100 text-right">' + esc(s.val) + '</span></div>';
                     }).join('') + '</div>';
@@ -1493,7 +1493,7 @@
             var docs = '<div class="py-2.5"><div class="text-slate-400 text-[15px] mb-2">Documents</div>' + (currentDetailDocs.length ? '<div class="flex gap-2 overflow-x-auto">' + currentDetailDocs.map(function(src, i) {
                 return '<img src="' + esc(src) + '" onclick="openDocAt(' + i + ')" class="w-24 h-24 flex-shrink-0 rounded-xl object-cover border border-slate-700 cursor-pointer" alt="Document ' + (i + 1) + '">';
             }).join('') + '</div>' : '<div class="text-[15px] text-slate-100">None added. Tap the pencil to add papers, receipts or warranty cards.</div>') + '</div>';
-            el.innerHTML = head + '<div class="divide-y divide-slate-800">' + rows + docs + '</div>';
+            el.innerHTML = head + '<div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' + rows + docs + '</div>';
         }
         function openDocAt(i) {
             if (!currentDetailDocs[i]) return;
