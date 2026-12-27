@@ -466,6 +466,23 @@
         </div>
     </div>
 
+    <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950 z-[300] overflow-y-auto">
+        <div class="max-w-md mx-auto px-5 py-8">
+            <div class="text-center mb-5">
+                <div class="text-2xl font-semibold text-white">Welcome to Watch Vault</div>
+                <div class="text-sm text-slate-400 mt-1">Keep track of your watches, photos, wear, service and warranty. Everything stays on this phone.</div>
+            </div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1" for="welcomeName">Name your collection</label>
+            <input type="text" id="welcomeName" maxlength="30" placeholder="My Collection" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-3 text-[15px] text-slate-100 focus:outline-none focus:border-indigo-500">
+            <div class="text-xs text-slate-400 mt-1 mb-5">This is your main profile. You can rename it later in Settings.</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Free and Pro</div>
+            <div id="welcomeTable" class="bg-slate-900 border border-slate-800 rounded-2xl px-4 mb-5"></div>
+            <button type="button" onclick="finishWelcome(false)" class="w-full h-12 rounded-full bg-indigo-600 font-medium text-[15px] mb-2 active:scale-95 transition-all">Start with Free</button>
+            <button type="button" onclick="finishWelcome(true)" class="w-full h-12 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Try Pro (test)</button>
+            <div class="text-xs text-slate-400 text-center mt-3">You can upgrade any time from Settings. Nothing you add is ever locked.</div>
+        </div>
+    </div>
+
     <div id="proModal" class="hidden fixed inset-0 bg-black/70 z-[250] items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 w-full max-w-sm max-h-[90vh] overflow-y-auto">
             <span class="tag">Watch Vault Pro</span>
@@ -678,7 +695,7 @@
             if (Array.isArray(raw.watches)) { watches = raw.watches.map(fixCategories); return true; }
             return false;
         }
-        function afterLoad() { partitionProfiles(); renderCategoryFilters(); render(); }
+        function afterLoad() { partitionProfiles(); renderCategoryFilters(); render(); setTimeout(maybeShowWelcome, 0); }
 
         async function loadFromIdb() {
             storageMode = 'idb';
@@ -2234,6 +2251,44 @@
         // ----- Watch Vault Pro (TEST BUILD: the unlock is a pretend purchase kept on this phone; the Play Store version will ask Google Play instead) -----
         var PRO_LIMIT = 15;
         function isPro() { try { return localStorage.getItem('wv_pro') === '1'; } catch (e) { return false; } }
+        // ----- first-run welcome -----
+        var WELCOME_ROWS = [
+            ['Watches', 'Up to ' + PRO_LIMIT, 'Unlimited'],
+            ['Photos, details, wear log, sold and for-sale tracking', 1, 1],
+            ['Carousel, list and grid views, dark and light', 1, 1],
+            ['Backup and restore (manual)', 1, 1],
+            ['Profiles for separate collections (up to 3)', 0, 1],
+            ['Warranty information and documents', 0, 1],
+            ['Service information with receipts', 0, 1],
+            ['Insurance PDF and Excel reports', 0, 1],
+            ['Share watch details as PDF or picture', 0, 1],
+            ['Wear statistics charts', 0, 1],
+            ['Custom fields and categories', 0, 1],
+            ['Accent colours', 0, 1],
+            ['Automatic weekly backup', 0, 1]
+        ];
+        function welcomeCell(v) { return v === 1 ? '<span style="color:var(--acc);font-weight:700">\u2713</span>' : v === 0 ? '<span class="text-slate-400">\u2013</span>' : '<span class="text-slate-100">' + esc(v) + '</span>'; }
+        function maybeShowWelcome() {
+            try { if (localStorage.getItem('wv_welcomed')) return; } catch (e) {}
+            if (allWatchesList().length > 0 || profiles.length > 1 || profiles[0].name !== 'My Collection' || isPro()) { try { localStorage.setItem('wv_welcomed', '1'); } catch (e) {} return; }
+            var t = document.getElementById('welcomeTable');
+            t.innerHTML = '<div class="flex items-center gap-2 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-400"><span class="flex-1">Feature</span><span style="width:64px;text-align:center">Free</span><span style="width:64px;text-align:center">Pro</span></div>' +
+                '<div class="divide-y divide-slate-800">' + WELCOME_ROWS.map(function(r) {
+                    return '<div class="flex items-center gap-2 py-2.5 text-[14px] text-slate-200"><span class="flex-1">' + esc(r[0]) + '</span><span style="width:64px;text-align:center">' + welcomeCell(r[1]) + '</span><span style="width:64px;text-align:center">' + welcomeCell(r[2]) + '</span></div>';
+                }).join('') + '</div>';
+            document.getElementById('welcomeModal').classList.remove('hidden');
+        }
+        async function finishWelcome(pro) {
+            var name = document.getElementById('welcomeName').value.trim().slice(0, 30);
+            if (name) profiles[0].name = name;
+            try { localStorage.setItem('wv_welcomed', '1'); } catch (e) {}
+            document.getElementById('welcomeModal').classList.add('hidden');
+            if (pro) setPro(true);
+            renderProfilesCard();
+            await saveVaultData();
+            render();
+        }
+
         function setPro(on) {
             try { localStorage.setItem('wv_pro', on ? '1' : '0'); } catch (e) {}
             if (!on && activeProfile !== profiles[0].id) switchProfile(profiles[0].id);
