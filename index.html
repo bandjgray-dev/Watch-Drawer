@@ -368,6 +368,7 @@
                 <div class="divide-y divide-slate-800">
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Estimated value</span><span id="detVal" class="text-emerald-400 text-right font-semibold"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Movement</span><span id="detMovement" class="text-slate-100 text-right"></span></div>
+                    <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Model</span><span id="detModelRow" class="text-slate-100 text-right"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Reference no.</span><span id="detRefNumber" class="text-slate-100 text-right font-mono"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Serial number</span><span id="detSerial" class="text-slate-100 text-right font-mono"></span></div>
                 </div>
@@ -1140,6 +1141,7 @@
             document.getElementById('detTitle').innerText = titleStr;
             document.getElementById('detVal').innerText = w.currentValue ? '$' + Number(w.currentValue).toLocaleString() : '$0';
             document.getElementById('detMovement').innerText = w.movementType || 'N/A';
+            document.getElementById('detModelRow').innerText = w.model || 'N/A';
             document.getElementById('detRefNumber').innerText = w.refNumber || 'N/A';
             document.getElementById('detSerial').innerText = w.serialNumber || 'N/A';
             document.getElementById('detDesc').innerText = w.description || 'No notes provided.';
@@ -1480,17 +1482,20 @@
             if (!el) return;
             currentDetailDocs = (w.docs || []).slice();
             var has = w.warrantyProvider || w.warrantyStart || w.warrantyEnd || w.warrantyNotes || currentDetailDocs.length;
-            if (!has) { el.innerHTML = ''; return; }
-            var st = warrantyStatus(w), line = '';
-            if (st) line = '<div class="mb-2 text-sm font-semibold ' + (st.expired ? 'text-slate-400' : st.soon ? 'text-amber-400' : 'text-emerald-400') + '">' + (st.expired ? 'Warranty expired ' + esc(w.warrantyEnd) : 'Under warranty until ' + esc(w.warrantyEnd) + ' (' + st.days + ' day' + (st.days === 1 ? '' : 's') + ' left)') + '</div>';
-            var rows = [['Provider', w.warrantyProvider], ['Starts', w.warrantyStart], ['Notes', w.warrantyNotes]].filter(function(x) { return x[1]; }).map(function(x) {
-                return '<div class="flex justify-between gap-4 py-1.5 text-[15px]"><span class="text-slate-400">' + x[0] + '</span><span class="text-slate-100 text-right">' + esc(x[1]) + '</span></div>';
-            }).join('');
-            var docs = currentDetailDocs.length ? '<div class="flex gap-2 overflow-x-auto mt-2">' + currentDetailDocs.map(function(src, i) {
+            if (!isPro() || !has) { el.innerHTML = ''; return; }
+            var st = warrantyStatus(w), rows = [];
+            if (st) rows.push(['Status', st.expired ? 'Expired' : (st.days + ' day' + (st.days === 1 ? '' : 's') + ' left'), st.expired ? 'text-slate-400' : st.soon ? 'text-amber-400' : 'text-emerald-400']);
+            if (w.warrantyProvider) rows.push(['Provider', w.warrantyProvider]);
+            if (w.warrantyStart) rows.push(['Starts', w.warrantyStart]);
+            if (w.warrantyEnd) rows.push(['Expires', w.warrantyEnd]);
+            if (w.warrantyNotes) rows.push(['Notes', w.warrantyNotes]);
+            var docs = currentDetailDocs.length ? '<div class="py-2.5"><div class="text-slate-400 text-[15px] mb-2">Documents</div><div class="flex gap-2 overflow-x-auto">' + currentDetailDocs.map(function(src, i) {
                 return '<img src="' + esc(src) + '" onclick="openDocAt(' + i + ')" class="w-24 h-24 flex-shrink-0 rounded-xl object-cover border border-slate-700 cursor-pointer" alt="Document ' + (i + 1) + '">';
-            }).join('') + '</div>' : '';
-            el.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-4">Warranty &amp; documents</h4>' + line +
-                (rows || docs ? '<div class="bg-slate-950 px-3 py-2 rounded-2xl border border-slate-800/80">' + rows + docs + '</div>' : '');
+            }).join('') + '</div></div>' : '';
+            el.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Warranty Information</h4>' +
+                '<div class="divide-y divide-slate-800">' + rows.map(function(x) {
+                    return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + x[0] + '</span><span class="' + (x[2] || 'text-slate-100') + ' text-right">' + esc(x[1]) + '</span></div>';
+                }).join('') + docs + '</div>';
         }
         function openDocAt(i) {
             if (!currentDetailDocs[i]) return;
