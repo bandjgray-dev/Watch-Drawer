@@ -2136,8 +2136,9 @@
             var photo = hasImg ? '<img data-i="' + i + '"' + (src ? ' src="' + esc(src) + '"' : '') + ' alt="" class="w-full h-full object-cover">' : '<div class="w-full h-full flex items-center justify-center text-slate-400 text-sm">No photo</div>';
             var soldOv = isSold ? '<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><span class="text-red-400 font-extrabold text-2xl tracking-widest -rotate-12 bg-black/60 px-2 py-0.5 rounded-md">SOLD</span></div>' : '';
             var meta = [w.refNumber ? 'Ref ' + w.refNumber : '', w.dateOfManufacture || ''].filter(Boolean).map(esc).join(' &middot; ');
-            var tags = (isSold ? '<span class="tag tag-sold">Sold</span>' : status === 'forsale' ? '<span class="tag tag-sale">For sale</span>' : '<span class="tag">Collection</span>')
-                + ((st && !isSold && (st.overdue || st.soon)) ? '<span class="tag tag-warn">' + (st.overdue ? 'Service overdue' : 'Service due soon') + '</span>' : '');
+            var parts = [isSold ? '<span class="text-red-400">Sold</span>' : status === 'forsale' ? '<span style="color:var(--acc)">For sale</span>' : '<span class="text-slate-400">Collection</span>'];
+            if (st && !isSold && (st.overdue || st.soon)) parts.push('<span class="' + (st.overdue ? 'text-red-400' : 'text-amber-400') + '">' + (st.overdue ? 'Service overdue' : 'Service due soon') + '</span>');
+            var tags = parts.join('<span class="text-slate-600"> &middot; </span>');
             var price = carPrice(w);
             return '<div class="car-card" data-i="' + i + '" onclick="carTap(' + i + ',' + w.id + ')">' +
                 '<div class="relative bg-slate-950" style="aspect-ratio:1/1;overflow:hidden">' + photo + soldOv +
@@ -2148,7 +2149,8 @@
                     '<div class="text-[13px] text-slate-400 truncate">' + (meta || '&nbsp;') + '</div>' +
                     '<div class="text-[12px] text-slate-400 truncate">' + (isSold ? '&nbsp;' : esc(wearText(w))) + '</div>' +
                     carWearBtn(w, isSold) +
-                    '<div class="flex flex-wrap items-center justify-center gap-2" style="margin-top:10px"><div class="flex flex-wrap justify-center gap-1.5">' + tags + '</div>' + (price ? '<div class="text-[17px] font-semibold text-white">' + esc(price) + '</div>' : '') + '</div>' +
+                    '<div style="width:46%;height:1px;background:rgba(148,163,184,.35);margin:12px auto 9px"></div>' +
+                    '<div class="flex flex-wrap items-center justify-center gap-2 text-[13px]"><div class="flex flex-wrap items-center justify-center">' + tags + '</div>' + (price ? '<div class="text-[17px] font-semibold text-white">' + esc(price) + '</div>' : '') + '</div>' +
                 '</div></div>';
         }
         function carWearBtn(w, isSold) {
