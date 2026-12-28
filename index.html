@@ -2063,9 +2063,10 @@
             if (row && typeof ACCENTS !== 'undefined' && ACCENTS) {
                 var cur2 = curAccent();
                 var cc = customHex();
+                function dropperIcon(h) { var c = !h ? '#ffffff' : lumOf(h) > 0.35 ? '#111827' : '#ffffff'; return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + c + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto;filter:drop-shadow(0 0 1.5px rgba(0,0,0,' + (h ? 0 : .6) + '))"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>'; }
                 row.innerHTML = ['gray', 'blue', 'gold', 'green', 'rose'].map(function(k) {
                     return '<button type="button" aria-label="' + ACCENTS[k].n + '" class="swatch' + (k === cur2 ? ' on' : '') + '" style="background:' + ACCENTS[k].d[0] + '" onclick="setAccent(\'' + k + '\')"></button>';
-                }).join('') + '<button type="button" aria-label="Custom colour" class="swatch' + (cur2 === 'custom' ? ' on' : '') + '" style="background:' + (cc || 'conic-gradient(#f87171,#fbbf24,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171)') + '" onclick="customSwatchTap()"></button>';
+                }).join('') + '<button type="button" aria-label="Custom colour" class="swatch' + (cur2 === 'custom' ? ' on' : '') + '" style="background:' + (cc || 'conic-gradient(#f87171,#fbbf24,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171)') + '" onclick="customSwatchTap()">' + dropperIcon(cc) + '</button>';
             }
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !(IS_NATIVE && layoutMode === 'carousel')); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
