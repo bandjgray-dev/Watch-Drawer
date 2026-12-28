@@ -2146,7 +2146,7 @@
                 '<div class="px-3.5 pt-2.5 pb-3" style="display:flex;flex-direction:column;min-height:192px">' +
                     '<div class="text-[19px] font-medium text-white truncate">' + esc(w.brand || '') + '</div>' +
                     '<div class="text-[15px] text-slate-100 truncate" style="min-height:22px">' + (esc(w.model || '') || '&nbsp;') + '</div>' +
-                    '<div style="margin-top:auto"><div class="text-[12px] text-slate-400 truncate" style="margin-top:12px">' + (isSold ? '&nbsp;' : esc(wearText(w))) + '</div>' +
+                    '<div style="margin-top:auto"><div class="text-[12px] text-slate-400 truncate" style="margin-top:12px">' + (isSold || (w.wears || []).indexOf(todayStr()) >= 0 ? '&nbsp;' : esc(wearText(w))) + '</div>' +
                     carWearBtn(w, isSold) +
                     '<div style="width:46%;height:1px;background:rgba(148,163,184,.35);margin:12px auto 9px"></div>' +
                     '<div class="flex flex-wrap items-center justify-center gap-2 text-[13px]"><div class="flex flex-wrap items-center justify-center">' + tags + '</div>' + (price ? '<div class="text-[17px] font-semibold text-white">' + esc(price) + '</div>' : '') + '</div></div>' +
