@@ -487,7 +487,7 @@
                         <div class="seg sm"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div></div>
                     <div id="destBox" class="hidden">
                         <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Backup destination</div><div id="destNote" class="text-xs text-slate-400"></div></div>
-                            <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Share</button></div></div>
+                            <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Send</button></div></div>
                     </div>
                 </section>
                 <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">About</div>
@@ -2709,7 +2709,7 @@
             Array.prototype.forEach.call(box.querySelectorAll('[data-dest]'), function(b) { b.classList.toggle('on', b.dataset.dest === d); });
             document.getElementById('destNote').textContent = d === 'docs'
                 ? 'Documents/WatchVault folder'
-                : 'Back up to: Drive, email, any app';
+                : 'Pick Drive, email or another app';
         }
         async function autoBackupCheck() {
             if (!autoBackupOn() || !watches.length) return;
