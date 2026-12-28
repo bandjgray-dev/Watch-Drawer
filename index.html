@@ -2147,8 +2147,8 @@
                     '<div class="text-[15px] text-slate-100 truncate">' + esc(w.model || '') + '</div>' +
                     '<div class="text-[13px] text-slate-400 truncate">' + (meta || '&nbsp;') + '</div>' +
                     '<div class="text-[12px] text-slate-400 truncate">' + (isSold ? '&nbsp;' : esc(wearText(w))) + '</div>' +
-                    '<div class="flex items-center justify-between gap-2 pt-1"><div class="flex flex-wrap gap-1.5">' + tags + '</div>' + (price ? '<div class="text-[17px] font-semibold text-white">' + esc(price) + '</div>' : '') + '</div>' +
                     carWearBtn(w, isSold) +
+                    '<div class="flex flex-wrap items-center justify-center gap-2" style="margin-top:10px"><div class="flex flex-wrap justify-center gap-1.5">' + tags + '</div>' + (price ? '<div class="text-[17px] font-semibold text-white">' + esc(price) + '</div>' : '') + '</div>' +
                 '</div></div>';
         }
         function carWearBtn(w, isSold) {
