@@ -409,6 +409,7 @@
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Model</span><span id="detModelRow" class="text-slate-100 text-right"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Reference no.</span><span id="detRefNumber" class="text-slate-100 text-right font-mono"></span></div>
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Serial number</span><span id="detSerial" class="text-slate-100 text-right font-mono"></span></div>
+                    <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Mfg date</span><span id="detMfg" class="text-slate-100 text-right"></span></div>
                 </div>
                 <div id="detSpecsSection"></div>
                 <div id="detServiceSection"></div>
@@ -1285,6 +1286,7 @@
             document.getElementById('detModelRow').innerText = w.model || 'N/A';
             document.getElementById('detRefNumber').innerText = w.refNumber || 'N/A';
             document.getElementById('detSerial').innerText = w.serialNumber || 'N/A';
+            document.getElementById('detMfg').innerText = w.dateOfManufacture || 'N/A';
             document.getElementById('detDesc').innerText = w.description || 'No notes provided.';
 
             var specSec = document.getElementById('detSpecsSection');
@@ -1299,8 +1301,7 @@
                 { label: 'Purchase Date', val: w.purchaseDate },
                 { label: 'Purchase Price', val: w.purchasePrice ? '$' + Number(w.purchasePrice).toLocaleString() : null },
                 { label: 'Asking Price', val: w.askingPrice ? '$' + Number(w.askingPrice).toLocaleString() : null },
-                { label: 'Sold Price', val: w.salePrice ? '$' + Number(w.salePrice).toLocaleString() : null },
-                { label: 'Mfg Date', val: w.dateOfManufacture }
+                { label: 'Sold Price', val: w.salePrice ? '$' + Number(w.salePrice).toLocaleString() : null }
             ].concat(customFieldDefs.map(function(n) { return { label: n, val: (w.customFields || {})[n] }; })).filter(function(s) { return s.val; });
 
             if (specsData.length) {
