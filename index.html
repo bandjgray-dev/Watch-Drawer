@@ -446,7 +446,7 @@
                     <div id="topPanelPro" class="hidden pb-4"><div id="proCard"></div></div>
                     <input type="file" id="profPhotoInput" accept="image/*" class="hidden" onchange="profPhotoPicked(event)">
                 </section>
-                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">Insights</div>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">Insights</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Collection value</div>
                     <div id="headerCollectionVal" class="text-3xl font-semibold text-white mt-1">$0</div>
@@ -461,7 +461,7 @@
                     </div>
                     <div id="wearStatsBars"></div>
                 </section>
-                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">Appearance</div>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">Appearance</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Theme</div>
                     <div class="seg"><button type="button" data-theme="dark" onclick="setTheme('dark')">Dark</button><button type="button" data-theme="light" onclick="setTheme('light')">Light</button></div>
@@ -472,7 +472,7 @@
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent colour <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
                     <div class="flex gap-3" id="accRow"></div>
                 </section>
-                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">Data</div>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">Data</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="flex items-center gap-2 mb-1"><span class="text-xs font-bold uppercase tracking-wider text-slate-400">Reports</span><span class="tag" style="padding:1px 8px;font-size:10px">PRO</span></div>
                     <div class="text-xs text-slate-400 mb-3">Insurance report: a PDF of every watch you own (sold left out) with photo, serial, price and value. Spreadsheet: every watch in the current profile as an Excel file, with totals.</div>
@@ -490,7 +490,7 @@
                             <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Send</button></div></div>
                     </div>
                 </section>
-                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">About</div>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">About</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">About and updates</div>
                     <div id="appFooter" class="text-center text-sm text-slate-400"></div>
@@ -2136,7 +2136,7 @@
             var dd = Math.abs(i - carouselIndex), src = dd <= 1 ? (hasImg ? w.images[0] : '') : (dd <= 3 ? (w.thumb || (hasImg ? w.images[0] : '')) : '');
             var photo = hasImg ? '<img data-i="' + i + '"' + (src ? ' src="' + esc(src) + '"' : '') + ' alt="" class="w-full h-full object-cover">' : '<div class="w-full h-full flex items-center justify-center text-slate-400 text-sm">No photo</div>';
             var soldOv = isSold ? '<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><span class="text-red-400 font-extrabold text-2xl tracking-widest -rotate-12 bg-black/60 px-2 py-0.5 rounded-md">SOLD</span></div>' : '';
-            var parts = [isSold ? '<span class="text-red-400">Sold</span>' : status === 'forsale' ? '<span style="color:var(--acc)">For sale</span>' : '<span class="text-slate-400">Collection</span>'];
+            var parts = [isSold ? '<span class="text-red-400">Sold</span>' : status === 'forsale' ? '<span style="color:var(--acc-t)">For sale</span>' : '<span class="text-slate-400">Collection</span>'];
             if (st && !isSold && (st.overdue || st.soon)) parts.push('<span class="' + (st.overdue ? 'text-red-400' : 'text-amber-400') + '">' + (st.overdue ? 'Service overdue' : 'Service due soon') + '</span>');
             var tags = parts.join('<span class="text-slate-600"> &middot; </span>');
             var price = carPrice(w);
@@ -2317,7 +2317,7 @@
             green:  { n: 'Green',  d: ['#8fd5a6', '#a8e0ba', '#0a3320', '143,213,166', '#8fd5a6', '#e1f6e8'], l: ['#2f8f55', '#3a9f63', '#ffffff', '31,122,69', '#1f7a45', '#1b6b3d'] },
             rose:   { n: 'Rose',   d: ['#f2a3b8', '#f6bacb', '#4a0f23', '242,163,184', '#f2a3b8', '#fde6ed'], l: ['#c2416b', '#d0527a', '#ffffff', '168,50,90', '#a8325a', '#96294f'] },
             violet: { n: 'Violet', d: ['#c9b2f5', '#d8c6f8', '#2a1260', '201,178,245', '#c9b2f5', '#f0e9fd'], l: ['#7c4dd6', '#8d60e0', '#ffffff', '106,59,196', '#6a3bc4', '#5a30aa'] },
-            gray:   { n: 'Slate',  d: ['#7385a3', '#8596b2', '#ffffff', '125,140,172', '#9aaac6', '#eef1f7'], l: ['#475569', '#566579', '#ffffff', '71,85,105', '#3a4658', '#2c3646'] }
+            gray:   { n: 'Slate',  d: ['#4d566b', '#5b657c', '#ffffff', '125,140,172', '#a3b1ca', '#eef1f7'], l: ['#475569', '#566579', '#ffffff', '71,85,105', '#3a4658', '#2c3646'] }
         };
 
         // ----- Watch Vault Pro (TEST BUILD: the unlock is a pretend purchase kept on this phone; the Play Store version will ask Google Play instead) -----
@@ -2341,7 +2341,7 @@
             ['Accent colours', 0, 1],
             ['Automatic weekly backup', 0, 1]
         ];
-        function welcomeCell(v) { return v === 1 ? '<span style="color:var(--acc);font-weight:700">\u2713</span>' : v === 0 ? '<span class="text-slate-400">\u2013</span>' : '<span class="text-slate-100">' + esc(v) + '</span>'; }
+        function welcomeCell(v) { return v === 1 ? '<span style="color:var(--acc-t);font-weight:700">\u2713</span>' : v === 0 ? '<span class="text-slate-400">\u2013</span>' : '<span class="text-slate-100">' + esc(v) + '</span>'; }
         function maybeShowWelcome() {
             try { if (localStorage.getItem('wv_welcomed')) return; } catch (e) {}
             if (allWatchesList().length > 0 || profiles.length > 1 || profiles[0].name !== 'My Collection' || isPro()) { try { localStorage.setItem('wv_welcomed', '1'); } catch (e) {} return; }
@@ -2375,7 +2375,7 @@
         var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
-            document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
+            document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc-t);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
             pushModalState();
             var m = document.getElementById('proModal'); m.classList.remove('hidden'); m.classList.add('flex');
         }
