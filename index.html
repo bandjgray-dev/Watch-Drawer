@@ -507,6 +507,23 @@
         </div>
     </div>
 
+    <div id="colorModal" class="hidden fixed inset-0 z-[250] flex items-center justify-center p-5" style="background:rgba(0,0,0,.6)">
+        <div class="w-full max-w-sm rounded-3xl border border-slate-700 bg-slate-900 p-5">
+            <div class="text-base font-semibold text-slate-100 mb-3">Custom colour</div>
+            <div id="cpPreview" class="rounded-full text-center font-medium py-3 mb-1" style="background:#6b8bd6">Preview</div>
+            <div id="cpHex" class="text-xs text-slate-400 text-center mb-4"></div>
+            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Colour</div>
+            <div style="height:10px;border-radius:999px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"></div>
+            <input id="cpHue" type="range" min="0" max="360" step="1" oninput="cpInput()" style="width:100%;margin:2px 0 12px">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Strength</div>
+            <div style="height:10px;border-radius:999px"></div>
+            <input id="cpSat" type="range" min="5" max="100" step="1" oninput="cpInput()" style="width:100%;margin:2px 0 12px">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Brightness</div>
+            <div style="height:10px;border-radius:999px"></div>
+            <input id="cpLit" type="range" min="25" max="75" step="1" oninput="cpInput()" style="width:100%;margin:2px 0 16px">
+            <div class="flex gap-3"><button type="button" onclick="closeColorPicker()" class="flex-1 rounded-full border border-slate-700 py-2.5 text-slate-100">Cancel</button><button type="button" onclick="saveColorPicker()" class="flex-1 rounded-full bg-indigo-600 py-2.5 font-medium">Use colour</button></div>
+        </div>
+    </div>
     <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950 z-[300] overflow-y-auto">
         <div class="max-w-md mx-auto px-5 py-8">
             <div class="text-center mb-5">
@@ -2045,9 +2062,10 @@
             var row = document.getElementById('accRow');
             if (row && typeof ACCENTS !== 'undefined' && ACCENTS) {
                 var cur2 = curAccent();
-                row.innerHTML = Object.keys(ACCENTS).map(function(k) {
+                var cc = customHex();
+                row.innerHTML = ['gray', 'blue', 'gold', 'green', 'rose'].map(function(k) {
                     return '<button type="button" aria-label="' + ACCENTS[k].n + '" class="swatch' + (k === cur2 ? ' on' : '') + '" style="background:' + ACCENTS[k].d[0] + '" onclick="setAccent(\'' + k + '\')"></button>';
-                }).join('');
+                }).join('') + '<button type="button" aria-label="Custom colour" class="swatch' + (cur2 === 'custom' ? ' on' : '') + '" style="background:' + (cc || 'conic-gradient(#f87171,#fbbf24,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171)') + '" onclick="customSwatchTap()"></button>';
             }
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !(IS_NATIVE && layoutMode === 'carousel')); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
@@ -2505,14 +2523,66 @@
             wrap.classList.toggle('hidden', !show);
             sel.innerHTML = profiles.map(function(p) { return '<option value="' + esc(p.id) + '"' + (p.id === activeProfile ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
         }
-        function curAccent() { var k = 'blue'; if (!isPro()) return 'blue'; try { k = localStorage.getItem('wv_accent') || 'blue'; } catch (e) {} return ACCENTS[k] ? k : 'blue'; }
+        function customHex() { try { var h = localStorage.getItem('wv_accent_custom'); return /^#[0-9a-f]{6}$/i.test(h || '') ? h : ''; } catch (e) { return ''; } }
+        function hslToHex(h, sat, l) {
+            sat /= 100; l /= 100;
+            var k = function(n) { return (n + h / 30) % 12; }, aa = sat * Math.min(l, 1 - l);
+            var f = function(n) { var v = l - aa * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return ('0' + Math.round(v * 255).toString(16)).slice(-2); };
+            return '#' + f(0) + f(8) + f(4);
+        }
+        function hexToHsl(hex) {
+            var r = parseInt(hex.substr(1, 2), 16) / 255, g = parseInt(hex.substr(3, 2), 16) / 255, b = parseInt(hex.substr(5, 2), 16) / 255;
+            var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, sa = 0;
+            if (d) { sa = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+            return [Math.round(h), Math.round(sa * 100), Math.round(l * 100)];
+        }
+        function rgbStr(hex) { return parseInt(hex.substr(1, 2), 16) + ',' + parseInt(hex.substr(3, 2), 16) + ',' + parseInt(hex.substr(5, 2), 16); }
+        function lumOf(hex) { var c = rgbStr(hex).split(',').map(function(x) { x = Number(x) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+        function customAccentSet(hex) {
+            var hsl = hexToHsl(hex), H = hsl[0], S = hsl[1], L = hsl[2];
+            var dark = [hex, hslToHex(H, S, Math.min(92, L + 8)), lumOf(hex) > 0.35 ? '#111827' : '#ffffff', rgbStr(hex), hslToHex(H, S, Math.max(L, 72)), hslToHex(H, Math.min(S, 60), 93)];
+            var lf = hslToHex(H, S, Math.min(L, 42));
+            var light = [lf, hslToHex(H, S, Math.min(L, 42) + 6), '#ffffff', rgbStr(lf), hslToHex(H, S, Math.min(L, 36)), hslToHex(H, S, Math.min(L, 28))];
+            return { n: 'Custom', d: dark, l: light };
+        }
+        function curAccent() { var k = 'gray'; if (!isPro()) return 'gray'; try { k = localStorage.getItem('wv_accent') || 'gray'; } catch (e) {} if (k === 'custom') return customHex() ? 'custom' : 'gray'; return ACCENTS[k] ? k : 'gray'; }
         function applyAccent() {
             if (typeof ACCENTS === 'undefined' || !ACCENTS) return;
-            var a = ACCENTS[curAccent()], v = document.documentElement.classList.contains('light') ? a.l : a.d, st = document.documentElement.style;
+            var k = curAccent(), a = k === 'custom' ? customAccentSet(customHex()) : ACCENTS[k], v = document.documentElement.classList.contains('light') ? a.l : a.d, st = document.documentElement.style;
             st.setProperty('--acc', v[0]); st.setProperty('--acc-h', v[1]); st.setProperty('--acc-on', v[2]);
             st.setProperty('--acc-rgb', v[3]); st.setProperty('--acc-t', v[4]); st.setProperty('--acc-chip', v[5]);
         }
-        function setAccent(k) { if (k !== 'blue' && !proGate('Accent colours')) return; try { localStorage.setItem('wv_accent', k); } catch (e) {} applyAccent(); renderSettingsToggles(); }
+        function setAccent(k) { if (k !== 'gray' && !proGate('Accent colours')) return; try { localStorage.setItem('wv_accent', k); } catch (e) {} applyAccent(); renderSettingsToggles(); }
+        function customSwatchTap() {
+            if (!proGate('Accent colours')) return;
+            if (customHex() && curAccent() !== 'custom') { setAccent('custom'); return; }
+            openColorPicker();
+        }
+        var cpHSL = [210, 50, 55];
+        function cpSync() {
+            var hx = hslToHex(cpHSL[0], cpHSL[1], cpHSL[2]), a = customAccentSet(hx);
+            var pv = document.getElementById('cpPreview'); if (!pv) return;
+            pv.style.background = hx; pv.style.color = a.d[2]; pv.dataset.hex = hx;
+            document.getElementById('cpHex').textContent = hx.toUpperCase();
+            document.getElementById('cpSat').previousElementSibling.style.background = 'linear-gradient(90deg,' + hslToHex(cpHSL[0], 5, cpHSL[2]) + ',' + hslToHex(cpHSL[0], 100, cpHSL[2]) + ')';
+            document.getElementById('cpLit').previousElementSibling.style.background = 'linear-gradient(90deg,' + hslToHex(cpHSL[0], cpHSL[1], 25) + ',' + hslToHex(cpHSL[0], cpHSL[1], 50) + ',' + hslToHex(cpHSL[0], cpHSL[1], 75) + ')';
+        }
+        function cpInput() {
+            cpHSL = [Number(document.getElementById('cpHue').value), Number(document.getElementById('cpSat').value), Number(document.getElementById('cpLit').value)];
+            cpSync();
+        }
+        function openColorPicker() {
+            var cur = customHex(); if (cur) cpHSL = hexToHsl(cur);
+            cpHSL[1] = Math.max(5, Math.min(100, cpHSL[1])); cpHSL[2] = Math.max(25, Math.min(75, cpHSL[2]));
+            document.getElementById('cpHue').value = cpHSL[0]; document.getElementById('cpSat').value = cpHSL[1]; document.getElementById('cpLit').value = cpHSL[2];
+            document.getElementById('colorModal').classList.remove('hidden'); cpSync();
+        }
+        function closeColorPicker() { document.getElementById('colorModal').classList.add('hidden'); }
+        function saveColorPicker() {
+            var hx = document.getElementById('cpPreview').dataset.hex;
+            try { localStorage.setItem('wv_accent_custom', hx); localStorage.setItem('wv_accent', 'custom'); } catch (e) {}
+            closeColorPicker(); applyAccent(); renderSettingsToggles();
+        }
         applyAccent();
 
         // ----- vibrate on swipe / auto-backup switches -----
