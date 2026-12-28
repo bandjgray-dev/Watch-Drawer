@@ -445,20 +445,11 @@
                     <div id="topPanelPro" class="hidden pb-4"><div id="proCard"></div></div>
                     <input type="file" id="profPhotoInput" accept="image/*" class="hidden" onchange="profPhotoPicked(event)">
                 </section>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">Insights</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Collection value</div>
                     <div id="headerCollectionVal" class="text-3xl font-semibold text-white mt-1">$0</div>
                     <div class="text-xs text-slate-400 mt-1">Sold watches are not counted.</div>
-                </section>
-                <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Theme</div>
-                    <div class="seg"><button type="button" data-theme="dark" onclick="setTheme('dark')">Dark</button><button type="button" data-theme="light" onclick="setTheme('light')">Light</button></div>
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Watch view</div>
-                    <div class="seg"><button type="button" data-layout="carousel" onclick="setLayout('carousel')">Carousel</button><button type="button" data-layout="list" onclick="setLayout('list')">List</button><button type="button" data-layout="grid" onclick="setLayout('grid')">Grid</button></div>
-                    <div id="hapticTitle" class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Vibration when swiping</div>
-                    <div id="hapticSeg" class="seg"><button type="button" data-hl="0" onclick="setHaptic(0)">Off</button><button type="button" data-hl="1" onclick="setHaptic(1)">Light</button><button type="button" data-hl="2" onclick="setHaptic(2)">Medium</button><button type="button" data-hl="3" onclick="setHaptic(3)">Strong</button></div>
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent colour <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
-                    <div class="flex gap-3" id="accRow"></div>
                 </section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <span class="tag">Wear stats</span><span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span>
@@ -469,6 +460,18 @@
                     </div>
                     <div id="wearStatsBars"></div>
                 </section>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">Appearance</div>
+                <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Theme</div>
+                    <div class="seg"><button type="button" data-theme="dark" onclick="setTheme('dark')">Dark</button><button type="button" data-theme="light" onclick="setTheme('light')">Light</button></div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Watch view</div>
+                    <div class="seg"><button type="button" data-layout="carousel" onclick="setLayout('carousel')">Carousel</button><button type="button" data-layout="list" onclick="setLayout('list')">List</button><button type="button" data-layout="grid" onclick="setLayout('grid')">Grid</button></div>
+                    <div id="hapticTitle" class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Vibration when swiping</div>
+                    <div id="hapticSeg" class="seg"><button type="button" data-hl="0" onclick="setHaptic(0)">Off</button><button type="button" data-hl="1" onclick="setHaptic(1)">Light</button><button type="button" data-hl="2" onclick="setHaptic(2)">Medium</button><button type="button" data-hl="3" onclick="setHaptic(3)">Strong</button></div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent colour <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
+                    <div class="flex gap-3" id="accRow"></div>
+                </section>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">Data</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="flex items-center gap-2 mb-1"><span class="text-xs font-bold uppercase tracking-wider text-slate-400">Reports</span><span class="tag" style="padding:1px 8px;font-size:10px">PRO</span></div>
                     <div class="text-xs text-slate-400 mb-3">Insurance report: a PDF of every watch you own (sold left out) with photo, serial, price and value. Spreadsheet: every watch in the current profile as an Excel file, with totals.</div>
@@ -486,6 +489,7 @@
                             <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Share</button></div></div>
                     </div>
                 </section>
+                <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc)">About</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
                     <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">About and updates</div>
                     <div id="appFooter" class="text-center text-sm text-slate-400"></div>
@@ -2142,9 +2146,36 @@
                     '<div class="text-[19px] font-medium text-white truncate">' + esc(w.brand || '') + '</div>' +
                     '<div class="text-[15px] text-slate-100 truncate">' + esc(w.model || '') + '</div>' +
                     '<div class="text-[13px] text-slate-400 truncate">' + (meta || '&nbsp;') + '</div>' +
-                    '<div class="text-[12px] text-slate-400 truncate">' + (isSold ? '&nbsp;' : esc(wearText(w))) + '</div>' +
+                    '<div class="flex items-center justify-between gap-2" style="min-height:32px"><div class="text-[12px] text-slate-400 truncate">' + (isSold ? '&nbsp;' : esc(wearText(w))) + '</div>' + carWearBtn(w, isSold) + '</div>' +
                     '<div class="flex items-center justify-between gap-2 pt-1"><div class="flex flex-wrap gap-1.5">' + tags + '</div>' + (price ? '<div class="text-[17px] font-semibold text-white">' + esc(price) + '</div>' : '') + '</div>' +
                 '</div></div>';
+        }
+        function carWearBtn(w, isSold) {
+            if (isSold || carReorder()) return '';
+            var worn = (w.wears || []).indexOf(todayStr()) >= 0;
+            return worn
+                ? '<button type="button" onclick="event.stopPropagation();carWear(' + w.id + ')" class="flex-none text-slate-300 border border-slate-700" style="height:30px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap">Worn today \u2713</button>'
+                : '<button type="button" onclick="event.stopPropagation();carWear(' + w.id + ')" class="flex-none bg-indigo-600 active:scale-95 transition-all" style="height:30px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap">Wear today</button>';
+        }
+        // logs today's wear and refreshes just that card, so the carousel does not jump
+        async function carWear(id) {
+            var w = wearFind(id);
+            if (!w) return;
+            var d = todayStr();
+            w.wears = w.wears || [];
+            if (w.wears.indexOf(d) >= 0) { toast('Already logged for today.'); return; }
+            w.wears.push(d); w.wears.sort();
+            try { tick(true); } catch (e) {}
+            var ok = await saveVaultData();
+            var idx = -1;
+            for (var i = 0; i < carouselItems.length; i++) { if (carouselItems[i].id === w.id) { idx = i; break; } }
+            var track = document.getElementById('carTrack');
+            if (idx >= 0 && track && track.children[idx] && track.children[idx].classList.contains('car-card')) {
+                var tpl = document.createElement('template');
+                tpl.innerHTML = carCardHtml(carouselItems[idx], idx, carouselItems.length);
+                track.replaceChild(tpl.content.firstChild, track.children[idx]);
+            }
+            toast('Logged: wore the ' + shareName(w) + ' today');
         }
         var CAR_WIN = 12;
         function carReorder() { return !!(reorderMode && sortMode === 'custom' && !searchQuery.trim()); }
