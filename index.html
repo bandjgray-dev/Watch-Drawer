@@ -2561,7 +2561,7 @@
         }
         function wearText(w) {
             var n = (w.wears || []).length;
-            return n ? 'Worn ' + agoText(lastWorn(w)) + ' \u00b7 ' + n + '\u00d7' : 'Not worn yet';
+            return n ? 'Last worn ' + agoText(lastWorn(w)) : 'Not worn yet';
         }
         function wearFind(id) { return watches.find(function(x) { return x.id === Number(id); }); }
         async function wearAdd(id, d) {
