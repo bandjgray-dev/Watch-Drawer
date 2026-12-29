@@ -412,6 +412,7 @@
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Mfg date</span><span id="detMfg" class="text-slate-100 text-right"></span></div>
                 </div>
                 <div id="detSpecsSection"></div>
+                <div id="detValueSection"></div>
                 <div id="detServiceSection"></div>
                 <div id="detWarrantySection"></div>
                 <div id="detWearSection" class="mt-4"></div>
@@ -440,7 +441,8 @@
                 </button>
             </div>
             <div class="px-4 pt-4 space-y-4">
-                <section id="topPanelProf" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4"><div id="profilesCard"></div></section>
+                <div id="profBackdrop" class="hidden" onclick="closeProfilePop()" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:55"></div>
+                <section id="topPanelProf" class="hidden bg-slate-900 border border-slate-700 rounded-2xl p-4" style="position:fixed;left:16px;right:16px;top:84px;max-height:calc(100vh - 120px);overflow-y:auto;z-index:56;box-shadow:0 12px 40px rgba(0,0,0,.5)"><div class="flex items-center justify-between mb-2"><div class="text-base font-semibold text-white">Profiles</div><button type="button" aria-label="Close" onclick="closeProfilePop()" class="w-9 h-9 flex items-center justify-center text-slate-300 text-xl">&times;</button></div><div id="profilesCard"></div></section>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl px-4">
                     <button type="button" id="proBtn" onclick="toggleTopPanel('pro')" class="w-full flex items-center justify-between py-3.5 text-[16px] text-white"><span>Account: <span id="proSum">Free</span></span><span class="text-slate-400">&#9662;</span></button>
                     <div id="topPanelPro" class="hidden pb-4"><div id="proCard"></div></div>
@@ -628,6 +630,7 @@
             out.serviceLog = Array.isArray(w.serviceLog) ? w.serviceLog.filter(function(e) { return e && typeof e === 'object'; }).map(function(e) {
                 return { id: Number(e.id) || Date.now(), date: String(e.date || ''), note: String(e.note || ''), cost: String(e.cost || ''), next: String(e.next || ''), place: String(e.place || ''), receipts: Array.isArray(e.receipts) ? e.receipts.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [] };
             }) : [];
+            out.valueLog = Array.isArray(w.valueLog) ? w.valueLog.map(function(e) { return e && typeof e === 'object' ? { d: String(e.d || ''), v: Number(e.v) } : null; }).filter(function(e) { return e && /^\d{4}-\d{2}-\d{2}$/.test(e.d) && isFinite(e.v) && e.v > 0; }).sort(function(a, b) { return a.d.localeCompare(b.d); }) : [];
             var seenW = {};
             out.wears = Array.isArray(w.wears) ? w.wears.map(String).filter(function(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || seenW[d]) return false; seenW[d] = 1; return true; }).sort() : [];
             out.docs = Array.isArray(w.docs) ? w.docs.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [];
@@ -1263,6 +1266,12 @@
                 customFields: readCustomFieldValues(),
                 serviceLog: (flushServiceInputs(), currentTempService.slice()),
                 wears: (function() { var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null; return o && o.wears ? o.wears.slice() : []; })(),
+                valueLog: (function() {
+                    var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null, log = o && o.valueLog ? o.valueLog.slice() : [];
+                    var nv = Number(document.getElementById('currentValue').value), ov = o ? Number(o.currentValue) : 0;
+                    if (isFinite(nv) && nv > 0 && nv !== ov) { var t = todayStr(); log = log.filter(function(e) { return e.d !== t; }); log.push({ d: t, v: nv }); log.sort(function(a, b) { return a.d.localeCompare(b.d); }); }
+                    return log;
+                })(),
                 warrantyProvider: document.getElementById('warrantyProvider').value,
                 warrantyStart: document.getElementById('warrantyStart').value,
                 warrantyEnd: document.getElementById('warrantyEnd').value,
@@ -1331,6 +1340,7 @@
                 specSec.innerHTML = '';
             }
 
+            renderDetailValue(w);
             renderDetailService(w);
             renderDetailWarranty(w);
             renderDetailWear(w);
@@ -2134,6 +2144,7 @@
             document.getElementById('settingsModal').classList.remove('hidden');
         }
         function closeSettings() {
+            try { closeProfilePop(); } catch (e) {}
             document.getElementById('settingsModal').classList.add('hidden');
             schedulePopModalState();
         }
@@ -2430,9 +2441,20 @@
         }
         function toggleTopPanel(which) {
             var pf = document.getElementById('topPanelProf'), pr = document.getElementById('topPanelPro');
-            var target = which === 'prof' ? pf : pr, other = which === 'prof' ? pr : pf;
-            other.classList.add('hidden');
-            target.classList.toggle('hidden');
+            if (which === 'prof') {
+                pr.classList.add('hidden');
+                var show = pf.classList.contains('hidden');
+                pf.classList.toggle('hidden', !show);
+                document.getElementById('profBackdrop').classList.toggle('hidden', !show);
+                if (show) pf.scrollTop = 0;
+                return;
+            }
+            closeProfilePop();
+            pr.classList.toggle('hidden');
+        }
+        function closeProfilePop() {
+            var pf = document.getElementById('topPanelProf'), bd = document.getElementById('profBackdrop');
+            if (pf) pf.classList.add('hidden'); if (bd) bd.classList.add('hidden');
         }
         function renderProfilesCard() {
             var el = document.getElementById('profilesCard');
@@ -2479,6 +2501,7 @@
         function switchProfile(id) {
             if (id === activeProfile) return;
             if (!isPro() && id !== profiles[0].id) { openProModal('Multiple profiles'); return; }
+            closeProfilePop();
             otherWatches[activeProfile] = watches;
             watches = otherWatches[id] || []; delete otherWatches[id];
             activeProfile = id;
@@ -3549,7 +3572,7 @@
                 var ok = document.getElementById('uiDialogOk'), cancel = document.getElementById('uiDialogCancel');
                 document.getElementById('uiDialogMsg').textContent = msg;
                 inp.classList.toggle('hidden', !o.input);
-                inp.value = ''; inp.placeholder = o.placeholder || '';
+                inp.value = ''; inp.placeholder = o.placeholder || ''; inp.inputMode = o.numeric ? 'decimal' : 'text';
                 ok.textContent = o.ok || 'OK';
                 ok.className = (o.danger ? 'bg-red-600' : 'bg-indigo-600') + ' text-white font-semibold text-sm px-5 py-2.5 rounded-xl';
                 d.classList.remove('hidden'); d.classList.add('flex');
@@ -3683,6 +3706,71 @@
                 }).join('');
             }
             el.innerHTML = head + '<div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' + rows + '</div>';
+        }
+
+        // ----- market value: look-up links, saved values, trend -----
+        function valueQuery(w) { return ((w.brand || '') + ' ' + (w.model || '') + (w.refNumber ? ' ' + w.refNumber : '')).replace(/\s+/g, ' ').trim(); }
+        var VALUE_SITES = [
+            { k: 'wc', n: 'WatchCharts', url: function(q) { return 'https://www.google.com/search?q=' + encodeURIComponent('site:watchcharts.com ' + q); } },
+            { k: 'c24', n: 'Chrono24', sub: 'asking prices', url: function(q) { return 'https://www.chrono24.com/search/index.htm?dosearch=true&query=' + encodeURIComponent(q); } },
+            { k: 'ew', n: 'EveryWatch', url: function(q) { return 'https://www.google.com/search?q=' + encodeURIComponent('site:everywatch.com ' + q); } }
+        ];
+        function dateNice(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return d || ''; return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1]; }
+        function valueSparkline(log) {
+            var pts = log.slice(-12); if (pts.length < 2) return '';
+            var vs = pts.map(function(e) { return e.v; }), mx = Math.max.apply(null, vs), mn = Math.min.apply(null, vs);
+            var xy = pts.map(function(e, i) { return [Math.round(10 + i * 280 / (pts.length - 1)), mx === mn ? 25 : Math.round(42 - (e.v - mn) / (mx - mn) * 34)]; });
+            return '<svg viewBox="0 0 300 50" width="100%" height="50" role="img" aria-label="Value over time" style="margin-top:6px"><polyline points="' + xy.map(function(p) { return p.join(','); }).join(' ') + '" fill="none" stroke="var(--acc-t)" stroke-width="2"/>' +
+                xy.map(function(p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5" fill="var(--acc-t)"/>'; }).join('') + '</svg>';
+        }
+        function renderDetailValue(w) {
+            var el = document.getElementById('detValueSection'); if (!el) return;
+            var log = w.valueLog || [], last = log.length ? log[log.length - 1] : null;
+            var row = function(l, v, cls) { return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + l + '</span><span class="' + (cls || 'text-slate-100') + ' text-right">' + v + '</span></div>'; };
+            var rows = row('Current value', w.currentValue ? esc(money0(w.currentValue)) : 'Not set') + row('Updated', last ? esc(dateNice(last.d)) : 'Never');
+            if (log.length > 1) {
+                var prev = log[log.length - 2], df = last.v - prev.v, pc = Math.round(df / prev.v * 1000) / 10;
+                rows += row('Since last update', (df >= 0 ? '+$' : '-$') + Math.abs(df).toLocaleString() + ' (' + (df >= 0 ? '+' : '-') + Math.abs(pc) + '%)', df >= 0 ? 'text-green-400' : 'text-red-400');
+            }
+            var btns = '<div class="py-3"><button type="button" onclick="openValueSites(' + w.id + ')" class="bg-indigo-600 w-full rounded-full py-2.5 text-[14px] font-semibold">Check market value</button>' +
+                '<button type="button" onclick="updateMarketValue(' + w.id + ')" class="w-full rounded-full py-2.5 text-[14px] mt-2 text-slate-100 border border-slate-700">Update value</button><div id="valSites"></div></div>';
+            var hist = '';
+            if (log.length) {
+                hist = '<div class="py-2.5"><div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Value history</div>' +
+                    log.slice().reverse().slice(0, 8).map(function(e) { return '<div class="flex justify-between py-1 text-[14px]"><span class="text-slate-400">' + esc(dateNice(e.d)) + '</span><span class="text-slate-100">$' + e.v.toLocaleString() + '</span></div>'; }).join('') +
+                    (log.length > 8 ? '<div class="text-xs text-slate-500">Showing the latest 8 of ' + log.length + '</div>' : '') + valueSparkline(log) + '</div>';
+            }
+            el.innerHTML = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Market value</h4><div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' + rows + btns + hist + '</div>';
+        }
+        function openValueSites(id) {
+            var w = wearFind(id), box = document.getElementById('valSites'); if (!w || !box) return;
+            if (box.innerHTML) { box.innerHTML = ''; return; }
+            var q = valueQuery(w);
+            box.innerHTML = '<div class="mt-3 rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1"><div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 pt-2">Look up on</div>' +
+                VALUE_SITES.map(function(si) { return '<button type="button" onclick="openValueSite(' + id + ',\'' + si.k + '\')" class="flex w-full items-center justify-between py-3 text-[15px] text-slate-100 border-b border-slate-800 last:border-0"><span>' + si.n + (si.sub ? ' <span class="text-xs text-slate-400">(' + si.sub + ')</span>' : '') + '</span><span class="text-slate-400">\u203A</span></button>'; }).join('') +
+                '<div class="text-xs text-slate-400 pb-2">Opens in your browser, searching for \u201C' + esc(q) + '\u201D. Come back and tap Update value.</div></div>';
+        }
+        function openValueSite(id, k) {
+            var w = wearFind(id); if (!w) return;
+            var si = VALUE_SITES.filter(function(x) { return x.k === k; })[0]; if (!si) return;
+            var url = si.url(valueQuery(w));
+            try { var r = window.open(url, '_blank'); if (!r) location.href = url; } catch (e) { try { location.href = url; } catch (e2) {} }
+        }
+        async function updateMarketValue(id) {
+            var w = wearFind(id); if (!w) return;
+            var v = await uiDialog('New value for ' + ((w.brand || '') + ' ' + (w.model || '')).trim() + ' ($)', { input: true, placeholder: w.currentValue ? 'Now ' + money0(w.currentValue) : 'e.g. 1950', ok: 'Save', numeric: true });
+            if (v === null || v === false || v === undefined) return;
+            var n = Math.round(Number(String(v).replace(/[$,\s]/g, '')) * 100) / 100;
+            if (!isFinite(n) || n <= 0) { toast('Enter a value first.'); return; }
+            var t = todayStr();
+            w.valueLog = (w.valueLog || []).filter(function(e) { return e.d !== t; });
+            w.valueLog.push({ d: t, v: n }); w.valueLog.sort(function(a, b) { return a.d.localeCompare(b.d); });
+            w.currentValue = String(n);
+            await saveVaultData();
+            document.getElementById('detVal').innerText = '$' + n.toLocaleString();
+            renderDetailValue(w);
+            try { render(); } catch (e) {}
+            toast('Value saved');
         }
         function openRcptAt(i) {
             if (!currentDetailRcpt[i]) return;
