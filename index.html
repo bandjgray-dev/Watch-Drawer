@@ -3497,7 +3497,9 @@
             try { z = await makeZipInCache(); } catch (e) { console.error(e); }
             hideBusy();
             if (z) {
-                if (false) {
+                var pick = await uiDialog('Where do you want to save this backup?', { ok: 'Share...', alt: 'Save to phone', altNeutral: true });
+                if (pick === false) { try { NP('Filesystem').deleteFile({ path: z.name, directory: 'CACHE' }).catch(function() {}); } catch (e) {} return; }
+                if (pick === 'alt') {
                     try {
                         var d = await getBackupPlugin().saveToDocuments({ srcPath: z.uri, fileName: z.name });
                         if (d && d.saved) {
@@ -3507,6 +3509,7 @@
                             return;
                         }
                     } catch (e) { console.error(e); }
+                    toast('Could not save to the phone. Pick an app to share it with instead.');
                 }
                 try {
                     await NP('Share').share({ title: 'Watch Drawer backup', text: 'Watch Drawer backup file', files: [z.uri], dialogTitle: 'Save your backup' });
@@ -3857,6 +3860,7 @@
                 ok.textContent = o.ok || 'OK';
                 ok.className = (o.danger ? 'bg-red-600' : 'bg-indigo-600') + ' text-white font-semibold text-sm px-5 py-2.5 rounded-xl';
                 alt.classList.toggle('hidden', !o.alt); if (o.alt) alt.textContent = o.alt;
+                alt.className = (o.altNeutral ? 'bg-slate-700' : 'bg-red-600') + ' text-white font-semibold text-sm px-4 py-2.5 rounded-xl';
                 d.classList.remove('hidden'); d.classList.add('flex');
                 function done(v) { d.classList.add('hidden'); d.classList.remove('flex'); alt.classList.add('hidden'); ok.onclick = cancel.onclick = alt.onclick = inp.onkeydown = null; resolve(v); }
                 alt.onclick = function() { done('alt'); };
