@@ -507,10 +507,6 @@
                     <input type="file" id="importFile" accept=".json,.zip,application/zip,application/json,application/octet-stream" class="hidden" onchange="importBackup(event)">
                     <div class="flex items-center justify-between gap-3 mt-4"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100" id="autoBkTitle">Weekly auto-backup <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div><div class="text-xs text-slate-400" id="autoBkNote"></div></div>
                         <div class="seg sm"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div></div>
-                    <div id="destBox" class="hidden">
-                        <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Backup destination</div><div id="destNote" class="text-xs text-slate-400"></div></div>
-                            <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Send</button></div></div>
-                    </div>
                     <div id="driveBox" class="hidden mt-4 pt-4 border-t border-slate-800">
                         <div class="flex items-center justify-between gap-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Google Drive backup (beta) <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div><div id="driveNote" class="text-xs text-slate-400"></div></div>
                             <button type="button" id="driveConnectBtn" onclick="driveConnect()" class="flex-none rounded-full border border-slate-700 px-4 py-2 text-[13px] text-slate-100">Connect</button></div>
@@ -2113,7 +2109,7 @@
             try { renderDriveBox(); } catch (e) {}
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !(IS_NATIVE && layoutMode === 'carousel')); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
-            if (nt) nt.textContent = IS_NATIVE ? 'Saves by itself once a week' : 'Reminder once a week';
+            if (nt) nt.textContent = IS_NATIVE ? 'Saves to your phone once a week' : 'Reminder once a week';
             if (tt) tt.innerHTML = (IS_NATIVE ? 'Weekly auto-backup' : 'Weekly backup reminder') + ' ' + protag();
         }
         var wearRange = 'all', wearView = 'bars';
@@ -2826,7 +2822,7 @@
         // ----- weekly auto-backup -----
 
         // ----- where backups go (phone app): a fixed phone folder, or the share sheet so you can pick Google Drive etc. each time -----
-        function backupDest() { try { return localStorage.getItem('wv_backup_dest') === 'share' ? 'share' : 'docs'; } catch (e) { return 'docs'; } }
+        function backupDest() { return 'docs'; } // weekly auto-backup always saves to the phone; the Export button opens the share sheet
         function setBackupDest(v) { try { localStorage.setItem('wv_backup_dest', v); } catch (e) {} renderBackupDest(); }
         function renderBackupDest() {
             var box = document.getElementById('destBox');
@@ -2834,7 +2830,7 @@
             box.classList.toggle('hidden', !IS_NATIVE);
             var d = backupDest();
             Array.prototype.forEach.call(box.querySelectorAll('[data-dest]'), function(b) { b.classList.toggle('on', b.dataset.dest === d); });
-            document.getElementById('destNote').textContent = d === 'docs'
+            var dn = document.getElementById('destNote'); if (dn) dn.textContent = d === 'docs'
                 ? 'Documents/WatchVault folder'
                 : 'Pick Drive, email or another app';
         }
@@ -3370,7 +3366,7 @@
             try { z = await makeZipInCache(); } catch (e) { console.error(e); }
             hideBusy();
             if (z) {
-                if (backupDest() !== 'share') {
+                if (false) {
                     try {
                         var d = await getBackupPlugin().saveToDocuments({ srcPath: z.uri, fileName: z.name });
                         if (d && d.saved) {
