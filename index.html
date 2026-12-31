@@ -353,6 +353,16 @@
                 </div>
                 </div></details>
 
+                <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Location <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400">&#9662;</span></summary>
+                <div class="px-4 pb-4 space-y-3">
+                <div id="locLock" class="hidden text-center py-3"><div class="text-sm text-slate-400 mb-3">Track where each watch is: at home, in the safe, travelling, at the service centre or loaned out.</div><button type="button" onclick="openProModal('Location tracker')" class="h-11 px-6 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button></div>
+                <div id="locFields" class="space-y-3">
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Where is it?</label><select id="locSel" onchange="locSelChange()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"><option value="">Not set</option><option value="At home">At home</option><option value="Safe / vault">Safe / vault</option><option value="Travelling">Travelling</option><option value="At service centre">At service centre</option><option value="Loaned out">Loaned out</option><option value="On consignment">On consignment</option><option value="__other">Other...</option></select></div>
+                <div id="locOtherWrap" class="hidden"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Other location</label><input type="text" id="locOther" maxlength="40" placeholder="Hotel safe, work desk..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+                <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Details (optional)</label><input type="text" id="locNote" maxlength="60" placeholder="Bedroom drawer 2, loaned to Mike..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+                </div>
+                </div></details>
+
                 <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl" open><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Notes</span><span class="chev text-slate-400 transition-transform">&rsaquo;</span></summary><div class="px-4 pb-4 space-y-3">
 <div>
                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</label>
@@ -412,6 +422,7 @@
                     <div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">Mfg date</span><span id="detMfg" class="text-slate-100 text-right"></span></div>
                 </div>
                 <div id="detSpecsSection"></div>
+                <div id="detLocSection"></div>
                 <div id="detServiceSection"></div>
                 <div id="detWarrantySection"></div>
                 <div id="detWearSection" class="mt-4"></div>
@@ -419,7 +430,35 @@
                     <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Notes</h4>
                     <p id="detDesc" class="text-sm text-slate-300 leading-relaxed bg-slate-900 p-3 rounded-2xl border border-slate-800"></p>
                 </div>
+                <div id="detListBtn" class="pt-1 pb-6"></div>
             </div>
+        </div>
+    </div>
+
+    <div id="locModal" class="hidden fixed inset-0 z-[60] items-center justify-center p-5" style="background:rgba(0,0,0,.6)" onclick="if(event.target===this)closeLocModal()">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 overflow-y-auto" style="max-height:88vh">
+            <div class="text-lg font-semibold text-white mb-3">Where is it?</div>
+            <div id="locBtns" class="space-y-2"></div>
+            <div class="mt-3"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Other</label><input type="text" id="locModalOther" maxlength="40" placeholder="Hotel safe, work desk..." oninput="locModalOtherInput()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+            <div class="mt-3"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Details (optional)</label><input type="text" id="locModalNote" maxlength="60" placeholder="Bedroom drawer 2, loaned to Mike..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
+            <div class="flex gap-3 mt-4"><button type="button" onclick="closeLocModal()" class="flex-1 rounded-full border border-slate-700 py-2.5 text-slate-100">Cancel</button><button type="button" onclick="saveLocModal()" class="flex-1 rounded-full bg-indigo-600 py-2.5 font-medium">Save</button></div>
+        </div>
+    </div>
+
+    <div id="listModal" class="hidden fixed inset-0 z-[60] items-center justify-center p-4" style="background:rgba(0,0,0,.7)" onclick="if(event.target===this)closeListModal()">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-4 overflow-y-auto" style="max-height:92vh">
+            <div class="flex items-center justify-between mb-2"><div class="text-lg font-semibold text-white">Sale listing</div><button type="button" aria-label="Close" onclick="closeListModal()" class="w-9 h-9 flex items-center justify-center text-slate-300 text-xl">&times;</button></div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-2 text-sm text-slate-200 mb-3">
+                <label class="flex items-center gap-2"><input type="checkbox" id="lo_price" checked class="accent-indigo-600" onchange="listRebuild()">Asking price</label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="lo_serial" class="accent-indigo-600" onchange="listRebuild()">Serial number</label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="lo_service" checked class="accent-indigo-600" onchange="listRebuild()">Service history</label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="lo_warr" checked class="accent-indigo-600" onchange="listRebuild()">Warranty and papers</label>
+                <label class="flex items-center gap-2"><input type="checkbox" id="lo_notes" checked class="accent-indigo-600" onchange="listRebuild()">Notes</label>
+            </div>
+            <div class="mb-3"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Condition</label><select id="listCond" onchange="listRebuild()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"><option value="">Not specified</option><option>Excellent</option><option>Very good</option><option>Good</option><option>Fair</option><option>For parts or repair</option></select></div>
+            <textarea id="listText" rows="14" aria-label="Listing text" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-[14px] text-slate-100 leading-relaxed"></textarea>
+            <div class="flex gap-3 mt-3"><button type="button" onclick="listCopy()" class="flex-1 rounded-full border border-slate-700 py-2.5 text-slate-100">Copy</button><button type="button" onclick="listShare()" class="flex-1 rounded-full bg-indigo-600 py-2.5 font-medium">Share</button></div>
+            <div class="text-xs text-slate-400 mt-2">You can edit the text. Changing an option above rebuilds it. Add your photos when you post.</div>
         </div>
     </div>
 
@@ -629,6 +668,9 @@
             out.serviceLog = Array.isArray(w.serviceLog) ? w.serviceLog.filter(function(e) { return e && typeof e === 'object'; }).map(function(e) {
                 return { id: Number(e.id) || Date.now(), date: String(e.date || ''), note: String(e.note || ''), cost: String(e.cost || ''), next: String(e.next || ''), place: String(e.place || ''), receipts: Array.isArray(e.receipts) ? e.receipts.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [] };
             }) : [];
+            out.location = w.location == null ? '' : String(w.location).slice(0, 40);
+            out.locNote = w.locNote == null ? '' : String(w.locNote).slice(0, 60);
+            out.locSince = /^\d{4}-\d{2}-\d{2}$/.test(String(w.locSince || '')) ? w.locSince : '';
             var seenW = {};
             out.wears = Array.isArray(w.wears) ? w.wears.map(String).filter(function(d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || seenW[d]) return false; seenW[d] = 1; return true; }).sort() : [];
             out.docs = Array.isArray(w.docs) ? w.docs.filter(function(u) { return typeof u === 'string' && /^(data:image\/|https?:\/\/)/i.test(u); }) : [];
@@ -969,7 +1011,7 @@
         // Handle physical/browser back button on mobile to close modals instead of exiting app
         var modalHistoryPushed = false;
         function isOpen(id) { return !document.getElementById(id).classList.contains('hidden'); }
-        function anyModalOpen() { return ['pickModal', 'settingsModal', 'detailModal', 'watchModal', 'shareModal', 'lightboxModal', 'proModal'].some(isOpen); }
+        function anyModalOpen() { return ['pickModal', 'settingsModal', 'detailModal', 'watchModal', 'shareModal', 'lightboxModal', 'proModal', 'listModal', 'locModal'].some(isOpen); }
         function pushModalState() {
             if (!modalHistoryPushed) { history.pushState({ modal: true }, ''); modalHistoryPushed = true; }
         }
@@ -982,6 +1024,8 @@
             modalHistoryPushed = false;
             if (isOpen('lightboxModal')) closeLightbox();
             else if (isOpen('proModal')) closeProModal();
+            else if (isOpen('listModal')) closeListModal();
+            else if (isOpen('locModal')) closeLocModal();
             else if (isOpen('shareModal')) closeShareModal();
             else if (isOpen('pickModal')) closePick();
             else if (isOpen('settingsModal')) closeSettings();
@@ -998,7 +1042,7 @@
             document.getElementById('watchForm').reset();
             currentTempImages = [];
             renderTempImagePreviews();
-            currentTempDocs = []; renderTempDocs(); renderWarrantyLock(); fillProfileSelect();
+            currentTempDocs = []; renderTempDocs(); locFormSet('', ''); renderWarrantyLock(); fillProfileSelect();
             renderCategoryCheckboxes([]);
             renderCustomFields({});
             currentTempService = []; currentSvcReceipts = []; renderSvcReceiptPreview();
@@ -1264,6 +1308,9 @@
                 customFields: readCustomFieldValues(),
                 serviceLog: (flushServiceInputs(), currentTempService.slice()),
                 wears: (function() { var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null; return o && o.wears ? o.wears.slice() : []; })(),
+                location: (function() { var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null; return isPro() ? locFormGet().loc : (o && o.location || ''); })(),
+                locNote: (function() { var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null; return isPro() ? locFormGet().note : (o && o.locNote || ''); })(),
+                locSince: (function() { var o = id ? watches.find(function(w) { return w.id === Number(id); }) : null; var nl = isPro() ? locFormGet().loc : (o && o.location || ''); return (o && (o.location || '') === nl) ? (o.locSince || '') : (nl ? todayStr() : ''); })(),
                 warrantyProvider: document.getElementById('warrantyProvider').value,
                 warrantyStart: document.getElementById('warrantyStart').value,
                 warrantyEnd: document.getElementById('warrantyEnd').value,
@@ -1332,8 +1379,10 @@
                 specSec.innerHTML = '';
             }
 
+            renderDetailLocation(w);
             renderDetailService(w);
             renderDetailWarranty(w);
+            renderDetailListBtn(w);
             renderDetailWear(w);
             var imgContainer = document.getElementById('detImagesContainer');
             if (w.images && w.images.length) {
@@ -1522,7 +1571,7 @@
             document.getElementById('warrantyStart').value = w.warrantyStart || '';
             document.getElementById('warrantyEnd').value = w.warrantyEnd || '';
             document.getElementById('warrantyNotes').value = w.warrantyNotes || '';
-            currentTempDocs = w.docs ? [...w.docs] : []; renderTempDocs(); renderWarrantyLock(); fillProfileSelect();
+            currentTempDocs = w.docs ? [...w.docs] : []; renderTempDocs(); locFormSet(w.location, w.locNote); renderWarrantyLock(); fillProfileSelect();
             
             document.getElementById('modalDeleteBtn').classList.remove('hidden');
 
@@ -1611,6 +1660,8 @@
             var lk = document.getElementById('warrantyLock'), fl = document.getElementById('warrantyFields');
             if (!lk || !fl) return;
             lk.classList.toggle('hidden', isPro()); fl.classList.toggle('hidden', !isPro());
+            var ll = document.getElementById('locLock'), lf = document.getElementById('locFields');
+            if (ll && lf) { ll.classList.toggle('hidden', isPro()); lf.classList.toggle('hidden', !isPro()); }
         }
         async function handleDocs(e) {
             var input = e.target, files = Array.from(input.files || []);
@@ -1635,7 +1686,7 @@
         function warrantyStatus(w) {
             if (!w.warrantyEnd) return null;
             var days = Math.round((new Date(w.warrantyEnd + 'T00:00:00') - new Date(todayStr() + 'T00:00:00')) / 86400000);
-            return { days: days, expired: days < 0, soon: days >= 0 && days <= 60 };
+            return { days: days, expired: days < 0, soon: days >= 0 && days <= 30 };
         }
         function renderDetailWarranty(w) {
             var el = document.getElementById('detWarrantySection');
@@ -1918,6 +1969,8 @@
                 if (isOpen('uiDialog')) { document.getElementById('uiDialogCancel').click(); return; }
                 if (isOpen('lightboxModal')) closeLightbox();
                 else if (isOpen('proModal')) closeProModal();
+            else if (isOpen('listModal')) closeListModal();
+            else if (isOpen('locModal')) closeLocModal();
                 else if (isOpen('shareModal')) closeShareModal();
                 else if (isOpen('pickModal')) closePick();
             else if (isOpen('settingsModal')) closeSettings();
@@ -2159,6 +2212,8 @@
             var soldOv = isSold ? '<div class="absolute inset-0 flex items-center justify-center pointer-events-none"><span class="text-red-400 font-extrabold text-2xl tracking-widest -rotate-12 bg-black/60 px-2 py-0.5 rounded-md">SOLD</span></div>' : '';
             var parts = [isSold ? '<span class="text-red-400">Sold</span>' : status === 'forsale' ? '<span style="color:var(--acc-t)">For sale</span>' : '<span class="text-slate-400">Collection</span>'];
             if (st && !isSold && (st.overdue || st.soon)) parts.push('<span class="' + (st.overdue ? 'text-red-400' : 'text-amber-400') + '">' + (st.overdue ? 'Service overdue' : 'Service due soon') + '</span>');
+            if (!isSold && warrantySoon(w)) parts.push('<span class="text-amber-400">Warranty ends soon</span>');
+            if (!isSold && awayLoc(w)) parts.push('<span class="text-slate-300">' + esc(w.location) + '</span>');
             var tags = parts.join('<span class="text-slate-600"> &middot; </span>');
             var price = carPrice(w);
             return '<div class="car-card" data-i="' + i + '" onclick="carTap(' + i + ',' + w.id + ')">' +
@@ -3696,6 +3751,137 @@
             el.innerHTML = head + '<div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' + rows + '</div>';
         }
 
+
+        // ----- warranty reminder, location tracker, sale listing -----
+        function warrantySoon(w) { if (!isPro()) return null; var st = warrantyStatus(w); return st && !st.expired && st.days <= 30 ? st : null; }
+        var LOC_PRESETS = ['At home', 'Safe / vault', 'Travelling', 'At service centre', 'Loaned out', 'On consignment'];
+        var LOC_AWAY = { 'Travelling': 1, 'At service centre': 1, 'Loaned out': 1, 'On consignment': 1 };
+        function awayLoc(w) { return isPro() && w.location && LOC_AWAY[w.location] ? w.location : ''; }
+        function niceDate(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return d || ''; return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1]; }
+        function locSelChange() { var o = document.getElementById('locOtherWrap'); if (o) o.classList.toggle('hidden', document.getElementById('locSel').value !== '__other'); }
+        function locFormSet(loc, note) {
+            var sel = document.getElementById('locSel'), oth = document.getElementById('locOther'); if (!sel) return;
+            loc = loc || '';
+            if (!loc) { sel.value = ''; oth.value = ''; }
+            else if (LOC_PRESETS.indexOf(loc) >= 0) { sel.value = loc; oth.value = ''; }
+            else { sel.value = '__other'; oth.value = loc; }
+            document.getElementById('locNote').value = note || '';
+            locSelChange();
+        }
+        function locFormGet() {
+            var v = document.getElementById('locSel').value;
+            var loc = v === '__other' ? document.getElementById('locOther').value.trim() : v;
+            return { loc: loc, note: document.getElementById('locNote').value.trim() };
+        }
+        function renderDetailLocation(w) {
+            var el = document.getElementById('detLocSection'); if (!el) return;
+            var head = '<h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 mt-3">Location</h4>';
+            if (!isPro()) {
+                el.innerHTML = head + '<div class="flex items-center justify-between gap-3 py-2.5"><span class="text-[15px] text-slate-400">Track where this watch is</span><button type="button" onclick="openProModal(\'Location tracker\')" class="text-[13px] font-semibold text-indigo-400 whitespace-nowrap">Pro \u00b7 Unlock</button></div>';
+                return;
+            }
+            var row = function(l, v) { return '<div class="flex justify-between gap-4 py-2.5 text-[15px]"><span class="text-slate-400">' + l + '</span><span class="text-slate-100 text-right">' + esc(v) + '</span></div>'; };
+            var rows = row('Where', w.location || 'Not set');
+            if (w.locNote) rows += row('Details', w.locNote);
+            if (w.location && w.locSince) rows += row('Since', niceDate(w.locSince));
+            rows += '<div class="py-3"><button type="button" onclick="openLocModal(' + w.id + ')" class="w-full rounded-full border border-slate-700 py-2.5 text-[14px] text-slate-100">Change location</button></div>';
+            el.innerHTML = head + '<div class="divide-y divide-slate-800 bg-slate-900 border border-slate-800 rounded-2xl px-4">' + rows + '</div>';
+        }
+        var locModalId = null, locChoice = '';
+        function locBtnsRender() {
+            document.getElementById('locBtns').innerHTML = LOC_PRESETS.map(function(n) {
+                var on = locChoice === n;
+                return '<button type="button" onclick="locPick(this)" data-loc="' + esc(n) + '" class="w-full text-left rounded-xl px-4 py-3 text-[15px] border ' + (on ? 'bg-indigo-600' : 'border-slate-700 text-slate-100') + '">' + esc(n) + '</button>';
+            }).join('');
+        }
+        function locPick(btn) { locChoice = btn.getAttribute('data-loc'); document.getElementById('locModalOther').value = ''; locBtnsRender(); }
+        function locModalOtherInput() { if (document.getElementById('locModalOther').value) { locChoice = ''; locBtnsRender(); } }
+        function openLocModal(id) {
+            var w = wearFind(id); if (!w) return;
+            if (!proGate('Location tracker')) return;
+            locModalId = w.id; var loc = w.location || '';
+            locChoice = LOC_PRESETS.indexOf(loc) >= 0 ? loc : '';
+            document.getElementById('locModalOther').value = loc && !locChoice ? loc : '';
+            document.getElementById('locModalNote').value = w.locNote || '';
+            locBtnsRender(); pushModalState();
+            var m = document.getElementById('locModal'); m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeLocModal() { var m = document.getElementById('locModal'); m.classList.add('hidden'); m.classList.remove('flex'); schedulePopModalState(); }
+        async function saveLocModal() {
+            var w = wearFind(locModalId); if (!w) { closeLocModal(); return; }
+            var loc = locChoice || document.getElementById('locModalOther').value.trim(), note = document.getElementById('locModalNote').value.trim();
+            if ((w.location || '') !== loc) w.locSince = loc ? todayStr() : '';
+            w.location = loc; w.locNote = note;
+            await saveVaultData();
+            closeLocModal(); renderDetailLocation(w); try { render(); } catch (e) {}
+            toast(loc ? 'Location saved' : 'Location cleared');
+        }
+
+        function renderDetailListBtn(w) {
+            var el = document.getElementById('detListBtn'); if (!el) return;
+            var sold = String(w.salePrice == null ? '' : w.salePrice).trim() !== '';
+            el.innerHTML = sold ? '' : '<button type="button" onclick="openListing(' + w.id + ')" class="w-full h-11 rounded-full border border-slate-700 text-slate-100 text-[15px]">Create sale listing ' + protag() + '</button>';
+        }
+        var listWatchId = null;
+        function listMm(v) { v = String(v || '').trim(); return /^\d+(\.\d+)?$/.test(v) ? v + ' mm' : v; }
+        function buildListing(w, o) {
+            var L = [], name = [w.brand, w.model].filter(Boolean).join(' ');
+            L.push('FS: ' + name + (w.refNumber ? ' (Ref ' + w.refNumber + ')' : ''));
+            if (o.price) L.push('Asking: ' + (w.askingPrice ? shareMoney(w.askingPrice) : '$____'));
+            L.push('Condition: ' + (o.cond || '(describe the condition)'));
+            L.push('');
+            var spec = [];
+            var add = function(l, v) { if (v && String(v).trim()) spec.push('- ' + l + ': ' + String(v).trim()); };
+            add('Reference', w.refNumber); add('Year', w.dateOfManufacture);
+            add('Case', [listMm(w.caseSize), w.caseMaterial].filter(Boolean).join(', '));
+            add('Movement', w.movementType); add('Crystal', w.crystalType); add('Lug width', listMm(w.lugWidth));
+            add('Band', w.bandMaterial); add('Water resistance', w.waterResistance);
+            if (o.serial) add('Serial', w.serialNumber);
+            if (spec.length) { L.push('Details:'); Array.prototype.push.apply(L, spec); L.push(''); }
+            if (o.service) {
+                var log = sortedService(w).slice(0, 4);
+                if (log.length) {
+                    L.push('Service history:');
+                    log.forEach(function(e) { L.push('- ' + (e.date || 'Undated') + (e.place ? ' at ' + e.place : '') + (e.note ? ': ' + String(e.note).replace(/\s+/g, ' ').slice(0, 120) : '')); });
+                    L.push('');
+                }
+            }
+            if (o.warr) {
+                var extra = [], ws = warrantyStatus(w);
+                if (ws && !ws.expired) extra.push('Warranty valid until ' + niceDate(w.warrantyEnd) + (w.warrantyProvider ? ' (' + w.warrantyProvider + ')' : ''));
+                if ((w.docs || []).length) extra.push('Papers / receipts available');
+                if (extra.length) { Array.prototype.push.apply(L, extra.map(function(x) { return '- ' + x; })); L.push(''); }
+            }
+            if (o.notes && w.description && String(w.description).trim()) { L.push(String(w.description).trim()); L.push(''); }
+            L.push('Shipping / payment: ____');
+            L.push('Happy to send more photos.');
+            return L.join('\n');
+        }
+        function listOpts() {
+            var g = function(id) { return !!document.getElementById(id).checked; };
+            return { price: g('lo_price'), serial: g('lo_serial'), service: g('lo_service'), warr: g('lo_warr'), notes: g('lo_notes'), cond: document.getElementById('listCond').value };
+        }
+        function listRebuild() { var w = wearFind(listWatchId); if (w) document.getElementById('listText').value = buildListing(w, listOpts()); }
+        function openListing(id) {
+            if (!proGate('Sale listing generator')) return;
+            var w = wearFind(id); if (!w) return;
+            listWatchId = w.id; document.getElementById('listCond').value = '';
+            listRebuild(); pushModalState();
+            var m = document.getElementById('listModal'); m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeListModal() { var m = document.getElementById('listModal'); m.classList.add('hidden'); m.classList.remove('flex'); schedulePopModalState(); }
+        async function listCopy() {
+            var t = document.getElementById('listText');
+            try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(t.value); else throw 0; }
+            catch (e) { t.focus(); t.select(); try { document.execCommand('copy'); } catch (e2) {} }
+            toast('Listing copied');
+        }
+        async function listShare() {
+            var txt = document.getElementById('listText').value;
+            if (IS_NATIVE) { try { await NP('Share').share({ title: 'Sale listing', text: txt, dialogTitle: 'Share listing' }); } catch (e) { if (!isCancel(e)) toast('Could not open share.'); } }
+            else if (navigator.share) navigator.share({ text: txt }).catch(function() {});
+            else listCopy();
+        }
         function openRcptAt(i) {
             if (!currentDetailRcpt[i]) return;
             lb.list = currentDetailRcpt.slice(); lb.idx = i;
@@ -3749,7 +3935,7 @@
         function onSearch(v) { searchQuery = v; render(); }
         function onSort(v) { sortMode = v; try { localStorage.setItem('wv_sort', v); } catch (e) {} render(); }
         function watchSearchText(w) {
-            return [w.brand, w.model, w.refNumber, w.serialNumber, w.description, w.movementType, w.caseMaterial, w.bandMaterial, (w.categories || []).join(' '), Object.keys(w.customFields || {}).map(function(k) { return w.customFields[k]; }).join(' '), serviceText(w)].join(' ').toLowerCase();
+            return [w.brand, w.model, w.refNumber, w.serialNumber, w.description, w.movementType, w.location, w.locNote, w.caseMaterial, w.bandMaterial, (w.categories || []).join(' '), Object.keys(w.customFields || {}).map(function(k) { return w.customFields[k]; }).join(' '), serviceText(w)].join(' ').toLowerCase();
         }
         function sortWatches(arr) {
             var a = arr.slice(), num = function(v) { return Number(v) || 0; }, name = function(w) { return ((w.brand || '') + ' ' + (w.model || '')).toLowerCase(); };
@@ -3855,6 +4041,8 @@
                     : status === 'forsale' ? '<span class="tag tag-sale">For sale' + (w.askingPrice ? ' &middot; Asking $' + esc(Number(w.askingPrice).toLocaleString()) : '') + '</span>'
                     : '<span class="tag">Collection</span>';
                 if (st && !isSold && (st.overdue || st.soon)) line += '<span class="tag tag-warn">' + (st.overdue ? 'Service overdue' : 'Service due soon') + '</span>';
+                if (!isSold && warrantySoon(w)) line += '<span class="tag tag-warn">Warranty ends soon</span>';
+                if (!isSold && awayLoc(w)) line += '<span class="tag">' + esc(w.location) + '</span>';
                 var handle = (canDrag && reorderMode) ? '<div class="drag-handle flex items-center justify-center w-11 h-11 -mr-2 text-slate-400 text-xl select-none cursor-grab flex-none" style="touch-action:none" title="Press and drag to reorder">&#9776;</div>' : '';
                 var openCall = 'openDetailModal(' + w.id + ')';
                 return '<div data-wid="' + w.id + '" class="glass flex gap-4 p-3 mb-3 items-center">' +
@@ -3873,6 +4061,10 @@
                 setTimeout(ensureThumbs, 1500);
                 var due = watches.filter(function(w) { var s = serviceStatus(w); return s && (s.overdue || s.soon); }).length;
                 if (due) setTimeout(function() { toast(due + (due > 1 ? ' watches are' : ' watch is') + ' due for service'); }, 700);
+                var wsoon = watches.filter(function(w) { return String(w.salePrice == null ? '' : w.salePrice).trim() === '' && warrantySoon(w); });
+                if (wsoon.length) setTimeout(function() {
+                    toast(wsoon.length > 2 ? wsoon.length + ' warranties end within 30 days' : 'Warranty ends within 30 days: ' + wsoon.map(function(w) { return ((w.brand || '') + ' ' + (w.model || '')).trim() + ' (' + warrantySoon(w).days + 'd)'; }).join(', '));
+                }, due ? 1600 : 900);
             }
         }
     </script>
