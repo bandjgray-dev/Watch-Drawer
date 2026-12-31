@@ -31,6 +31,9 @@ s, n3 = re.subn(r'buildTypes\s*\{\s*release\s*\{', lambda m: block, s, count=1)
 if not (n1 and n2 and n3):
     print(s)
     sys.exit('Could not patch build.gradle (versionCode=%d versionName=%d signing=%d)' % (n1, n2, n3))
+if 'play-services-auth' not in s:
+    s, nd = re.subn(r'dependencies\s*\{', "dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'", s, count=1)
+    print('Added play-services-auth' if nd else 'WARNING: could not add play-services-auth to build.gradle')
 open(path, 'w').write(s)
 print('Patched build.gradle, versionCode', run)
 
@@ -647,6 +650,334 @@ public class VaultDbPlugin extends Plugin {
 }
 '''
 
+DRIVE = r'''package __PKG__;
+
+import android.app.Activity;
+import android.app.PendingIntent;
+import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.api.Scope;
+import com.google.android.gms.tasks.OnFailureListener;
+import com.google.android.gms.tasks.OnSuccessListener;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.Arrays;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+@CapacitorPlugin(name = "DriveBackup")
+public class DriveBackupPlugin extends Plugin {
+    private static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+    private ActivityResultLauncher<IntentSenderRequest> launcher;
+    private PluginCall pending;
+
+    @Override
+    public void load() {
+        try {
+            ComponentActivity act = (ComponentActivity) getActivity();
+            launcher = act.getActivityResultRegistry().register("wv_drive_auth", new ActivityResultContracts.StartIntentSenderForResult(), new ActivityResultCallback<ActivityResult>() {
+                @Override
+                public void onActivityResult(ActivityResult result) {
+                    onAuthResult(result);
+                }
+            });
+        } catch (Throwable t) {
+            launcher = null;
+        }
+    }
+
+    private void resolveAuth(PluginCall call, AuthorizationResult res) {
+        JSObject ret = new JSObject();
+        ret.put("token", res.getAccessToken());
+        String email = "";
+        try {
+            GoogleSignInAccount a = res.toGoogleSignInAccount();
+            if (a != null && a.getEmail() != null) email = a.getEmail();
+        } catch (Throwable t) {
+            // the email is only shown in the settings, it is optional
+        }
+        ret.put("email", email);
+        call.resolve(ret);
+    }
+
+    private void onAuthResult(ActivityResult result) {
+        PluginCall call = pending;
+        pending = null;
+        if (call == null) return;
+        try {
+            if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+                call.reject("Cancelled");
+                return;
+            }
+            AuthorizationResult res = Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData());
+            if (res.getAccessToken() == null) call.reject("Google did not return an access token");
+            else resolveAuth(call, res);
+        } catch (ApiException e) {
+            call.reject("Google sign-in failed: " + e.getMessage());
+        } catch (Throwable t) {
+            call.reject("Google sign-in failed: " + t.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void authorize(final PluginCall call) {
+        final boolean silent = Boolean.TRUE.equals(call.getBoolean("silent", false));
+        try {
+            AuthorizationRequest req = AuthorizationRequest.builder().setRequestedScopes(Arrays.asList(new Scope(SCOPE))).build();
+            Identity.getAuthorizationClient(getActivity()).authorize(req)
+                .addOnSuccessListener(new OnSuccessListener<AuthorizationResult>() {
+                    @Override
+                    public void onSuccess(AuthorizationResult res) {
+                        if (res.hasResolution()) {
+                            if (silent || launcher == null) {
+                                call.reject("needs-consent");
+                                return;
+                            }
+                            try {
+                                pending = call;
+                                PendingIntent pi = res.getPendingIntent();
+                                launcher.launch(new IntentSenderRequest.Builder(pi).build());
+                            } catch (Throwable t) {
+                                pending = null;
+                                call.reject("Could not open Google sign-in: " + t.getMessage());
+                            }
+                        } else if (res.getAccessToken() == null) {
+                            call.reject("Google did not return an access token");
+                        } else {
+                            resolveAuth(call, res);
+                        }
+                    }
+                })
+                .addOnFailureListener(new OnFailureListener() {
+                    @Override
+                    public void onFailure(Exception e) {
+                        call.reject("Google sign-in failed: " + e.getMessage());
+                    }
+                });
+        } catch (Throwable t) {
+            call.reject("Google sign-in failed: " + t.getMessage());
+        }
+    }
+
+    private static String readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return bo.toString("UTF-8");
+    }
+
+    private HttpURLConnection open(String url, String method, String token) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(120000);
+        c.setRequestMethod(method);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        return c;
+    }
+
+    private String errText(HttpURLConnection c, int code) {
+        String body = "";
+        try {
+            InputStream es = c.getErrorStream();
+            if (es != null) body = readAll(es);
+        } catch (Exception e) {
+            // ignore
+        }
+        if (body.length() > 220) body = body.substring(0, 220);
+        return "Drive error " + code + (body.length() > 0 ? ": " + body : "");
+    }
+
+    private JSONObject findFile(String token, String name) throws Exception {
+        String q = URLEncoder.encode("name='" + name + "' and trashed=false", "UTF-8");
+        String url = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1&orderBy=modifiedTime%20desc&fields="
+            + URLEncoder.encode("files(id,name,modifiedTime,size)", "UTF-8") + "&q=" + q;
+        HttpURLConnection c = open(url, "GET", token);
+        int code = c.getResponseCode();
+        if (code != 200) throw new IOException(errText(c, code));
+        JSONObject o = new JSONObject(readAll(c.getInputStream()));
+        JSONArray a = o.optJSONArray("files");
+        return (a != null && a.length() > 0) ? a.getJSONObject(0) : null;
+    }
+
+    @PluginMethod
+    public void info(final PluginCall call) {
+        final String token = call.getString("token");
+        final String name = call.getString("name");
+        if (token == null || name == null) {
+            call.reject("Missing details");
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject f = findFile(token, name);
+                    JSObject ret = new JSObject();
+                    ret.put("exists", f != null);
+                    if (f != null) {
+                        ret.put("modifiedTime", f.optString("modifiedTime", ""));
+                        ret.put("size", f.optLong("size", 0));
+                    }
+                    call.resolve(ret);
+                } catch (Throwable t) {
+                    call.reject("Could not check Google Drive: " + t.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void upload(final PluginCall call) {
+        final String token = call.getString("token");
+        final String path = call.getString("path");
+        final String name = call.getString("name");
+        if (token == null || path == null || name == null) {
+            call.reject("Missing details");
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    File f = new File(path);
+                    if (!f.exists()) {
+                        call.reject("Backup file not found");
+                        return;
+                    }
+                    long len = f.length();
+                    JSONObject existing = findFile(token, name);
+                    JSONObject meta = new JSONObject();
+                    meta.put("name", name);
+                    HttpURLConnection c;
+                    if (existing == null) {
+                        c = open("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", "POST", token);
+                        meta.put("parents", new JSONArray().put("appDataFolder"));
+                    } else {
+                        c = open("https://www.googleapis.com/upload/drive/v3/files/" + existing.getString("id") + "?uploadType=resumable", "POST", token);
+                        c.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+                    }
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    c.setRequestProperty("X-Upload-Content-Type", "application/zip");
+                    c.setRequestProperty("X-Upload-Content-Length", String.valueOf(len));
+                    byte[] mb = meta.toString().getBytes("UTF-8");
+                    c.setFixedLengthStreamingMode(mb.length);
+                    OutputStream mo = c.getOutputStream();
+                    mo.write(mb);
+                    mo.close();
+                    int code = c.getResponseCode();
+                    if (code != 200) {
+                        call.reject(errText(c, code));
+                        return;
+                    }
+                    String loc = c.getHeaderField("Location");
+                    if (loc == null) {
+                        call.reject("Google Drive did not return an upload address");
+                        return;
+                    }
+                    HttpURLConnection u = (HttpURLConnection) new URL(loc).openConnection();
+                    u.setConnectTimeout(20000);
+                    u.setReadTimeout(300000);
+                    u.setRequestMethod("PUT");
+                    u.setDoOutput(true);
+                    u.setRequestProperty("Content-Type", "application/zip");
+                    u.setFixedLengthStreamingMode(len);
+                    InputStream in = new FileInputStream(f);
+                    OutputStream os = u.getOutputStream();
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    in.close();
+                    os.close();
+                    int uc = u.getResponseCode();
+                    if (uc != 200 && uc != 201) {
+                        call.reject(errText(u, uc));
+                        return;
+                    }
+                    JSObject ret = new JSObject();
+                    ret.put("size", len);
+                    call.resolve(ret);
+                } catch (Throwable t) {
+                    call.reject("Upload failed: " + t.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void download(final PluginCall call) {
+        final String token = call.getString("token");
+        final String name = call.getString("name");
+        final String dest = call.getString("dest");
+        if (token == null || name == null || dest == null) {
+            call.reject("Missing details");
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    JSONObject f = findFile(token, name);
+                    if (f == null) {
+                        call.reject("No backup found in Google Drive");
+                        return;
+                    }
+                    HttpURLConnection c = open("https://www.googleapis.com/drive/v3/files/" + f.getString("id") + "?alt=media", "GET", token);
+                    c.setReadTimeout(300000);
+                    int code = c.getResponseCode();
+                    if (code != 200) {
+                        call.reject(errText(c, code));
+                        return;
+                    }
+                    File out = new File(getContext().getCacheDir(), dest);
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fo = new FileOutputStream(out);
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        fo.write(buf, 0, n);
+                        total += n;
+                    }
+                    fo.close();
+                    in.close();
+                    JSObject ret = new JSObject();
+                    ret.put("path", out.getAbsolutePath());
+                    ret.put("size", total);
+                    call.resolve(ret);
+                } catch (Throwable t) {
+                    call.reject("Download failed: " + t.getMessage());
+                }
+            }
+        }).start();
+    }
+}
+'''
+
 MAIN = '''package __PKG__;
 
 import android.os.Bundle;
@@ -659,11 +990,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdatePlugin.class);
         registerPlugin(HapticPlugin.class);
         registerPlugin(VaultDbPlugin.class);
+        registerPlugin(DriveBackupPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
 '''
 
-for name, src in (('BackupFilePlugin', BACKUP), ('AppUpdatePlugin', UPDATE), ('HapticPlugin', HAPTIC), ('VaultDbPlugin', VAULT), ('MainActivity', MAIN)):
+for name, src in (('BackupFilePlugin', BACKUP), ('AppUpdatePlugin', UPDATE), ('HapticPlugin', HAPTIC), ('VaultDbPlugin', VAULT), ('DriveBackupPlugin', DRIVE), ('MainActivity', MAIN)):
     open(jdir + '/' + name + '.java', 'w').write(src.replace('__PKG__', app_id))
 print('Added native plugins in', jdir)

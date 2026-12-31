@@ -511,6 +511,15 @@
                         <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Backup destination</div><div id="destNote" class="text-xs text-slate-400"></div></div>
                             <div class="seg sm"><button type="button" data-dest="docs" onclick="setBackupDest('docs')">Phone</button><button type="button" data-dest="share" onclick="setBackupDest('share')">Send</button></div></div>
                     </div>
+                    <div id="driveBox" class="hidden mt-4 pt-4 border-t border-slate-800">
+                        <div class="flex items-center justify-between gap-3"><div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Google Drive backup (beta) <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div><div id="driveNote" class="text-xs text-slate-400"></div></div>
+                            <button type="button" id="driveConnectBtn" onclick="driveConnect()" class="flex-none rounded-full border border-slate-700 px-4 py-2 text-[13px] text-slate-100">Connect</button></div>
+                        <div id="driveActions" class="hidden mt-3">
+                            <div class="flex gap-2"><button type="button" onclick="driveBackupNow(false)" class="flex-1 rounded-full bg-indigo-600 py-2 text-[13px] font-semibold">Back up now</button><button type="button" onclick="driveRestore()" class="flex-1 rounded-full border border-slate-700 py-2 text-[13px] text-slate-100">Restore</button><button type="button" onclick="driveDisconnect()" class="flex-none rounded-full border border-slate-700 px-3 py-2 text-[13px] text-slate-400">Disconnect</button></div>
+                            <div class="flex items-center justify-between gap-3 mt-3"><div class="min-w-0"><div class="text-[13px] text-slate-100">Also copy the weekly auto-backup</div><div class="text-xs text-slate-400">Needs Weekly auto-backup turned on</div></div>
+                                <div class="seg sm"><button type="button" id="drvAutoOn" onclick="setDriveAuto(1)">On</button><button type="button" id="drvAutoOff" onclick="setDriveAuto(0)">Off</button></div></div>
+                        </div>
+                    </div>
                 </section>
                 <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">About</div>
                 <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
@@ -2101,6 +2110,7 @@
                     return '<button type="button" aria-label="' + ACCENTS[k].n + '" class="swatch' + (k === cur2 ? ' on' : '') + '" style="background:' + ACCENTS[k].d[0] + '" onclick="setAccent(\'' + k + '\')"></button>';
                 }).join('') + '<button type="button" aria-label="Custom colour" class="swatch' + (cur2 === 'custom' ? ' on' : '') + '" style="background:' + (cc || 'conic-gradient(#f87171,#fbbf24,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171)') + '" onclick="customSwatchTap()">' + dropperIcon(cc) + '</button>';
             }
+            try { renderDriveBox(); } catch (e) {}
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !(IS_NATIVE && layoutMode === 'carousel')); });
             var nt = document.getElementById('autoBkNote'), tt = document.getElementById('autoBkTitle');
             if (nt) nt.textContent = IS_NATIVE ? 'Saves by itself once a week' : 'Reminder once a week';
@@ -2828,16 +2838,113 @@
                 ? 'Documents/WatchVault folder'
                 : 'Pick Drive, email or another app';
         }
+
+        // ----- Google Drive backup (beta): hidden app folder in the user's own Drive -----
+        var DRIVE_FILE = 'watch-vault-backup.zip';
+        function drivePlugin() { try { return window.Capacitor.registerPlugin('DriveBackup'); } catch (e) { return NP('DriveBackup'); } }
+        function driveAcct() { try { return localStorage.getItem('wv_drive_acct') || ''; } catch (e) { return ''; } }
+        function driveAutoOn() { try { return localStorage.getItem('wv_drive_auto') === '1'; } catch (e) { return false; } }
+        function driveLastText() { try { var t = Number(localStorage.getItem('wv_drive_last')) || 0; return t ? new Date(t).toLocaleDateString() : ''; } catch (e) { return ''; } }
+        function driveErr(e) {
+            var m = String((e && e.message) || e || '');
+            if (/cancel/i.test(m)) return 'Cancelled.';
+            if (/needs-consent/i.test(m)) return 'Please connect to Google again.';
+            if (/not implemented|not available|UNIMPLEMENTED/i.test(m)) return 'Google Drive backup is not in this version of the app.';
+            if (/\b10\b|DEVELOPER_ERROR|12500|12501|unauthorized_client|invalid_client/i.test(m)) return 'Google sign-in is not set up for this app yet (check the Android OAuth client). ' + m.slice(0, 80);
+            if (/403|accessNotConfigured|has not been used/i.test(m)) return 'Google Drive is not switched on for the project (enable the Drive API). ' + m.slice(0, 80);
+            return m ? m.slice(0, 160) : 'Something went wrong.';
+        }
+        function renderDriveBox() {
+            var box = document.getElementById('driveBox'); if (!box) return;
+            box.classList.toggle('hidden', !IS_NATIVE); if (!IS_NATIVE) return;
+            var acct = driveAcct(), last = driveLastText();
+            document.getElementById('driveNote').textContent = acct ? ('Signed in' + (acct !== 'connected' ? ' as ' + acct : '') + (last ? ' \u00b7 Last backup ' + last : '')) : 'Backs up to a hidden folder in your own Google Drive';
+            document.getElementById('driveConnectBtn').classList.toggle('hidden', !!acct);
+            document.getElementById('driveActions').classList.toggle('hidden', !acct);
+            var on = driveAutoOn();
+            document.getElementById('drvAutoOn').classList.toggle('on', on); document.getElementById('drvAutoOff').classList.toggle('on', !on);
+        }
+        async function driveToken(silent) {
+            var dp = drivePlugin();
+            if (!dp || !dp.authorize) throw new Error('not available');
+            var r = await dp.authorize({ silent: !!silent });
+            if (r && r.email) { try { localStorage.setItem('wv_drive_acct', r.email); } catch (e) {} }
+            if (!r || !r.token) throw new Error('Google did not return access');
+            return r.token;
+        }
+        async function driveConnect() {
+            if (!proGate('Google Drive backup')) return;
+            try {
+                showBusy('Connecting to Google...');
+                await driveToken(false);
+                try { if (!driveAcct()) localStorage.setItem('wv_drive_acct', 'connected'); } catch (e) {}
+                hideBusy(); toast('Connected to Google Drive');
+            } catch (e) { hideBusy(); console.error(e); toast(driveErr(e)); }
+            renderDriveBox();
+        }
+        async function uiDriveDisconnectNote() { return uiConfirm('Disconnect from Google Drive on this phone? Your backup stays in your Drive. To remove the app\'s access completely, use your Google Account settings.', 'Disconnect'); }
+        async function driveDisconnect() {
+            if (!(await uiDriveDisconnectNote())) return;
+            try { localStorage.removeItem('wv_drive_acct'); localStorage.removeItem('wv_drive_auto'); localStorage.removeItem('wv_drive_last'); } catch (e) {}
+            renderDriveBox();
+        }
+        function setDriveAuto(on) {
+            if (on && !proGate('Google Drive backup')) return;
+            try { localStorage.setItem('wv_drive_auto', on ? '1' : '0'); } catch (e) {}
+            renderDriveBox();
+        }
+        async function driveBackupNow(auto) {
+            if (!IS_NATIVE) return false;
+            try {
+                if (!auto && !proGate('Google Drive backup')) return false;
+                if (!auto) showBusy('Preparing backup...');
+                var token = await driveToken(!!auto);
+                var z = await makeZipInCache();
+                var path = decodeURIComponent(String(z.uri).replace(/^file:\/\//, ''));
+                if (!auto) showBusy('Uploading to Google Drive...');
+                await drivePlugin().upload({ token: token, path: path, name: DRIVE_FILE });
+                try { localStorage.setItem('wv_drive_last', String(Date.now())); } catch (e) {}
+                try { NP('Filesystem').deleteFile({ path: z.name, directory: 'CACHE' }).catch(function() {}); } catch (e) {}
+                if (!auto) { hideBusy(); toast('Backed up to Google Drive' + skipNote(z.skipped)); }
+                renderDriveBox();
+                return true;
+            } catch (e) {
+                console.error(e);
+                if (!auto) { hideBusy(); toast(driveErr(e)); }
+                return false;
+            }
+        }
+        async function driveRestore() {
+            try {
+                if (!proGate('Google Drive backup')) return;
+                showBusy('Checking Google Drive...');
+                var token = await driveToken(false), dp = drivePlugin();
+                var inf = await dp.info({ token: token, name: DRIVE_FILE });
+                hideBusy();
+                if (!inf || !inf.exists) { toast('No backup found in your Google Drive yet.'); return; }
+                var when = inf.modifiedTime ? new Date(inf.modifiedTime).toLocaleString() : 'unknown date';
+                var mb = inf.size ? ' (' + (Math.round(Number(inf.size) / 104857.6) / 10) + ' MB)' : '';
+                if (!(await uiConfirm('Restore the Drive backup from ' + when + mb + '? You can choose to merge or replace on the next step.', 'Continue'))) return;
+                showBusy('Downloading from Google Drive...');
+                var d = await dp.download({ token: token, name: DRIVE_FILE, dest: 'drive-restore.zip' });
+                var resp = await fetch(window.Capacitor.convertFileSrc('file://' + d.path));
+                if (!resp.ok) throw new Error('Could not read the downloaded file');
+                var blob = await resp.blob();
+                hideBusy();
+                importBackupFile(new File([blob], 'watch-vault-backup.zip', { type: 'application/zip' }));
+            } catch (e) { hideBusy(); console.error(e); toast(driveErr(e)); }
+        }
         async function autoBackupCheck() {
             if (!autoBackupOn() || !watches.length) return;
             var t = getLastBackup();
             if (t && Date.now() - t < 7 * 86400000) return;
+            var driveOn = IS_NATIVE && isPro() && !!driveAcct() && driveAutoOn();
             if (IS_NATIVE && backupDest() !== 'share') {
                 try {
                     var bf = getBackupPlugin();
                     try {
                         var zr = await saveZipToDocuments();
-                        if (zr.d && zr.d.saved) { setLastBackup(); renderBackupStatus(); toast('Weekly backup saved to ' + (zr.d.path || 'Documents/WatchVault')); return; }
+                        if (zr.d && zr.d.saved) { setLastBackup(); renderBackupStatus(); if (driveOn) driveBackupNow(true); toast('Weekly backup saved to ' + (zr.d.path || 'Documents/WatchVault')); return; }
                     } catch (e) { console.error(e); }
                     if (bf && bf.saveToDocuments) {
                         var json = await backupJson();
@@ -2845,6 +2952,9 @@
                         if (d && d.saved) { setLastBackup(); renderBackupStatus(); toast('Weekly backup saved to ' + (d.path || 'Documents/WatchVault')); return; }
                     }
                 } catch (e) { console.error(e); }
+            }
+            if (driveOn && backupDest() === 'share') {
+                if (await driveBackupNow(true)) { setLastBackup(); renderBackupStatus(); toast('Weekly backup copied to Google Drive'); return; }
             }
             toast('Time for your weekly backup', 'Back up now', function() { exportBackup(); });
         }
@@ -3540,6 +3650,10 @@
             var input = e.target;
             var file = input.files[0];
             if (!file) return;
+            importBackupFile(file);
+            input.value = '';
+        }
+        function importBackupFile(file) {
             (async function() {
                 try {
                     showBusy('Reading backup...');
@@ -3581,7 +3695,6 @@
                     if (ok) toast("Collection imported!");
                 } catch (err) { hideBusy(); console.error(err); toast("Could not read that backup file."); }
             })();
-            input.value = '';
         }
 
         var currentTempService = [], currentSvcReceipts = [], searchQuery = '', dragState = null, svcNotified = false;
