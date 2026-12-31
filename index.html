@@ -524,9 +524,15 @@
                     </div>
                 </section>
                 <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">About</div>
-                <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">About and updates</div>
-                    <div id="appFooter" class="text-center text-sm text-slate-400"></div>
+                <section class="bg-slate-900 border border-slate-800 rounded-2xl p-2">
+                    <button type="button" onclick="openAbout()" class="w-full flex items-center gap-3 p-2 rounded-xl text-left active:scale-[.99] transition-all">
+                        <div style="width:44px;height:44px;border-radius:12px;background:#0a0c10;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.08);flex:none">
+                            <svg viewBox="0 0 512 512" width="34" height="34" aria-hidden="true"><circle cx="256" cy="256" r="150.5" fill="none" stroke="#8fb4ff" stroke-width="34"/><g fill="none" stroke="#e8eefc" stroke-width="28" stroke-linecap="round"><path d="M256 265 L329 312"/><path d="M256 265 L256 163"/></g></svg>
+                        </div>
+                        <div class="min-w-0 flex-1"><div class="text-[15px] font-medium text-slate-100">About Watch Vault</div><div id="aboutSummary" class="text-xs text-slate-400">Version, updates and information</div></div>
+                        <span id="aboutDot" class="hidden" style="width:9px;height:9px;border-radius:50%;background:#ef4444;flex:none"></span>
+                        <span class="text-slate-500 text-lg" aria-hidden="true">&rsaquo;</span>
+                    </button>
                 </section>
             </div>
         </div>
@@ -540,6 +546,26 @@
         </div>
     </div>
 
+    <div id="aboutModal" class="hidden fixed inset-0 z-[260] items-center justify-center p-5" style="background:rgba(0,0,0,.6)" onclick="if(event.target===this)closeAbout()">
+        <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 overflow-y-auto relative" style="max-height:88vh;box-shadow:0 12px 40px rgba(0,0,0,.5)">
+            <button type="button" onclick="closeAbout()" aria-label="Close" class="absolute text-slate-400" style="top:12px;right:14px;font-size:26px;line-height:1;padding:4px 8px">&times;</button>
+            <div class="flex flex-col items-center text-center pt-1">
+                <div style="width:72px;height:72px;border-radius:18px;background:#0a0c10;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.08)">
+                    <svg viewBox="0 0 512 512" width="56" height="56" aria-hidden="true"><circle cx="256" cy="256" r="150.5" fill="none" stroke="#8fb4ff" stroke-width="34"/><g fill="none" stroke="#e8eefc" stroke-width="28" stroke-linecap="round"><path d="M256 265 L329 312"/><path d="M256 265 L256 163"/></g></svg>
+                </div>
+                <div class="text-lg font-semibold text-white mt-3">Watch Vault</div>
+                <div class="text-xs text-slate-400 mt-0.5">Your personal watch collection manager</div>
+                <div id="appFooter" class="text-sm text-slate-400 mt-3"></div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-slate-800 space-y-3 text-[13px] text-slate-300">
+                <div class="flex gap-3"><span style="color:var(--acc-t);font-weight:700">&#10003;</span><div><span class="text-slate-100 font-medium">Private by design.</span> Your collection, photos and records live on this phone. There are no accounts and no ads.</div></div>
+                <div class="flex gap-3"><span style="color:var(--acc-t);font-weight:700">&#10003;</span><div><span class="text-slate-100 font-medium">You control your backups.</span> They go only where you send them, or to your own Google Drive if you choose.</div></div>
+                <div class="flex gap-3"><span style="color:var(--acc-t);font-weight:700">&#10003;</span><div><span class="text-slate-100 font-medium">Built for collectors.</span> Track watches, wear, service, warranty and more.</div></div>
+            </div>
+            <div id="aboutLinks" class="mt-4 pt-3 border-t border-slate-800"></div>
+            <div class="text-center text-[11px] text-slate-500 mt-4">&copy; 2026 Watch Vault &middot; Made for watch collectors</div>
+        </div>
+    </div>
     <div id="colorModal" class="hidden fixed inset-0 z-[250] flex items-center justify-center p-5" style="background:rgba(0,0,0,.6)">
         <div class="w-full max-w-sm rounded-3xl border border-slate-700 bg-slate-900 p-5">
             <div class="text-base font-semibold text-slate-100 mb-3">Custom colour</div>
@@ -1022,7 +1048,7 @@
         // Handle physical/browser back button on mobile to close modals instead of exiting app
         var modalHistoryPushed = false;
         function isOpen(id) { return !document.getElementById(id).classList.contains('hidden'); }
-        function anyModalOpen() { return ['pickModal', 'settingsModal', 'detailModal', 'watchModal', 'shareModal', 'lightboxModal', 'proModal', 'locModal'].some(isOpen); }
+        function anyModalOpen() { return ['pickModal', 'settingsModal', 'detailModal', 'watchModal', 'shareModal', 'lightboxModal', 'proModal', 'locModal', 'aboutModal'].some(isOpen); }
         function pushModalState() {
             if (!modalHistoryPushed) { history.pushState({ modal: true }, ''); modalHistoryPushed = true; }
         }
@@ -1035,6 +1061,7 @@
             modalHistoryPushed = false;
             if (isOpen('lightboxModal')) closeLightbox();
             else if (isOpen('proModal')) closeProModal();
+            else if (isOpen('aboutModal')) closeAbout();
             else if (isOpen('locModal')) closeLocModal();
             else if (isOpen('shareModal')) closeShareModal();
             else if (isOpen('pickModal')) closePick();
@@ -1986,8 +2013,10 @@
             if (!AppPlugin || !AppPlugin.addListener) return;
             AppPlugin.addListener('backButton', function() {
                 if (isOpen('uiDialog')) { document.getElementById('uiDialogCancel').click(); return; }
+                if (isOpen('aboutModal')) { closeAbout(); return; }
                 if (isOpen('lightboxModal')) closeLightbox();
                 else if (isOpen('proModal')) closeProModal();
+            else if (isOpen('aboutModal')) closeAbout();
             else if (isOpen('locModal')) closeLocModal();
                 else if (isOpen('shareModal')) closeShareModal();
                 else if (isOpen('pickModal')) closePick();
@@ -2018,6 +2047,32 @@
             if (ms) updateStatusTimer = setTimeout(function() { updateStatus = null; renderAppFooter(); }, ms);
             renderAppFooter();
         }
+        // ----- About window. The links are placeholders: when a page exists, put its address in url and it becomes a real link -----
+        var ABOUT_LINKS = [
+            { label: 'Privacy policy', url: '' },
+            { label: 'Terms of use', url: '' },
+            { label: 'Contact support', url: '' },
+            { label: 'Rate Watch Vault', url: '' },
+            { label: 'Open-source licences', url: '' }
+        ];
+        function renderAboutLinks() {
+            var el = document.getElementById('aboutLinks'); if (!el) return;
+            el.innerHTML = ABOUT_LINKS.map(function(l, i) {
+                var live = !!l.url;
+                return '<button type="button" onclick="aboutLink(' + i + ')" class="w-full flex items-center justify-between py-2.5 text-left text-[14px] ' + (live ? 'text-slate-100' : 'text-slate-500') + '"><span>' + esc(l.label) + '</span>' +
+                    (live ? '<span class="text-slate-500" aria-hidden="true">&rsaquo;</span>' : '<span class="text-[10px] font-semibold uppercase tracking-wider rounded-full px-2 py-0.5" style="background:rgba(255,255,255,.06)">Soon</span>') + '</button>';
+            }).join('');
+        }
+        function aboutLink(i) {
+            var l = ABOUT_LINKS[i]; if (!l) return;
+            if (l.url) { try { window.open(l.url, '_blank'); } catch (e) { location.href = l.url; } }
+            else toast(l.label + ' will be added before the Play Store release');
+        }
+        function openAbout() {
+            renderAboutLinks(); renderAppFooter(); pushModalState();
+            var m = document.getElementById('aboutModal'); m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeAbout() { var m = document.getElementById('aboutModal'); m.classList.add('hidden'); m.classList.remove('flex'); schedulePopModalState(); }
         async function renderAppFooter() {
             var el = document.getElementById('appFooter');
             if (!el || !IS_NATIVE) return;
@@ -2033,6 +2088,8 @@
             else action = '<button type="button" onclick="checkForUpdate(true)" class="px-3 py-2 text-indigo-400 text-xs font-semibold underline">Check for updates</button>';
             var dot = document.getElementById('settingsDot');
             if (dot) dot.classList.toggle('hidden', !updateInfo);
+            var ad = document.getElementById('aboutDot'); if (ad) ad.classList.toggle('hidden', !updateInfo);
+            var asum = document.getElementById('aboutSummary'); if (asum) asum.textContent = updateInfo ? 'Update available' : (appVersion ? 'Version ' + appVersion.versionName : 'Version, updates and information');
             el.innerHTML = '<div>' + (appVersion ? 'Version ' + esc(appVersion.versionName) : 'Watch Vault') + '</div>' + action;
         }
         async function checkForUpdate(manual) {
@@ -2202,7 +2259,7 @@
             renderSettingsToggles();
             renderWearStats();
             if (IS_NATIVE) renderAppFooter();
-            else { var f = document.getElementById('appFooter'); if (f) f.innerHTML = '<div>Web version</div><div class="text-xs mt-1">It updates itself when you reload the page.</div>'; }
+            else { var f = document.getElementById('appFooter'); if (f) f.innerHTML = ''; }
             pushModalState();
             document.getElementById('settingsModal').classList.remove('hidden');
         }
