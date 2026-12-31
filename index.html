@@ -2238,7 +2238,7 @@
                     arcs += '<circle cx="95" cy="95" r="70" stroke="' + g.c + '" stroke-dasharray="' + Math.max(0, len - gap).toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '"/>';
                     off += len;
                 });
-                box.innerHTML = '<div class="text-xs font-semibold uppercase tracking-wider text-slate-400 text-center mb-2">' + (rows.length > 5 ? 'Top 5 most worn watches' : 'Most worn watches') + '</div><div style="display:flex;justify-content:center;margin-bottom:12px"><svg width="190" height="190" viewBox="0 0 190 190" role="img" aria-label="Donut chart of wears per watch"><g transform="rotate(-90 95 95)" fill="none" stroke-width="26">' + arcs + '</g><text x="95" y="93" text-anchor="middle" font-size="30" font-weight="500" fill="#fff">' + total + '</text><text x="95" y="113" text-anchor="middle" font-size="12" fill="#9a9aa5">wears</text></svg></div>' +
+                box.innerHTML = '<div class="text-xs font-semibold uppercase tracking-wider text-slate-400 text-center mb-2">' + 'Top 5 most worn watches' + '</div><div style="display:flex;justify-content:center;margin-bottom:12px"><svg width="190" height="190" viewBox="0 0 190 190" role="img" aria-label="Donut chart of wears per watch"><g transform="rotate(-90 95 95)" fill="none" stroke-width="26">' + arcs + '</g><text x="95" y="93" text-anchor="middle" font-size="30" font-weight="500" fill="#fff">' + total + '</text><text x="95" y="113" text-anchor="middle" font-size="12" fill="#9a9aa5">wears</text></svg></div>' +
                     segs.map(function(g) { return '<div style="display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px" class="text-white"><span style="width:12px;height:12px;border-radius:50%;background:' + g.c + ';flex:none"></span><span class="truncate" style="flex:1;min-width:0">' + esc(g.label) + '</span><span class="text-slate-400" style="flex:none">' + Math.round(g.n / total * 100) + '%</span></div>'; }).join('');
                 return;
             }
@@ -2253,7 +2253,15 @@
             }).join('') + (hasMore ? '<button type="button" onclick="toggleWearAll()" class="w-full text-center text-[13px] font-semibold py-2" style="color:var(--acc-t)">' + (wearShowAll ? (rows.length >= 10 ? 'Show top 10' : 'Show worn only') : 'Show all ' + totalCount + ' watches') + '</button>' : '');
         }
         var wearShowAll = false;
-        function toggleWearAll() { wearShowAll = !wearShowAll; renderWearStats(); }
+        function toggleWearAll() {
+            wearShowAll = !wearShowAll; renderWearStats();
+            if (!wearShowAll) {
+                // the list just got shorter: bring the top of the chart back into view instead of landing further down the page
+                var m = document.getElementById('settingsModal'), card = document.getElementById('wearStatsBars');
+                card = card && card.closest('section');
+                if (m && card) m.scrollTop = Math.max(0, card.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop - 90);
+            }
+        }
         function openSettings() {
             renderBackupDest();
             renderProfilesCard();
