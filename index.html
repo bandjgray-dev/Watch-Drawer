@@ -116,6 +116,8 @@
         html.light #toastBox > div { background-color: #1e293b !important; border-color: #334155 !important; }
         html.light #toastBox span { color: #f1f5f9 !important; }
         html.light #toastBox button { color: #8fb4ff !important; }
+            #shareOptionsBox::-webkit-scrollbar { width: 4px; display: block; }
+        #shareOptionsBox::-webkit-scrollbar-thumb { background: rgba(148,163,184,.55); border-radius: 4px; }
     </style>
 <!--font-start--><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><!--font-end-->
 </head>
@@ -611,7 +613,10 @@
     <div id="shareModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 items-center justify-center p-4">
         <div class="bg-slate-900 border border-slate-800 text-slate-100 rounded-3xl w-full max-w-sm max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <h3 class="text-base font-bold text-white">Share this watch</h3>
-            <div id="shareOptionsBox" class="space-y-2 max-h-60 overflow-y-auto text-xs text-slate-300 pr-1"></div>
+            <div style="position:relative">
+                <div id="shareOptionsBox" class="space-y-2 max-h-60 overflow-y-auto text-xs text-slate-300 pr-1" onscroll="updateShareMore()"></div>
+                <div id="shareMore" class="hidden" style="position:absolute;left:0;right:0;bottom:0;height:52px;pointer-events:none;background:linear-gradient(to bottom,rgba(15,23,42,0),rgba(15,23,42,.96) 80%);align-items:flex-end;justify-content:center;padding-bottom:2px"><span style="font-size:11px;font-weight:600;color:#cbd5e1;background:rgba(51,65,85,.9);border-radius:999px;padding:3px 12px">&#9660; Scroll for more</span></div>
+            </div>
             <div class="flex flex-col gap-2 pt-2">
                 <button type="button" onclick="runShare(this, executeShareText)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl py-3 px-4 text-left"><span class="block text-sm font-semibold">Share as picture</span><span class="block text-xs text-indigo-100/80">Text message, WhatsApp, email or another app</span></button>
                 <button type="button" onclick="runShare(this, executeGeneratePDF)" class="w-full bg-slate-800 hover:bg-slate-700 text-white rounded-xl py-3 px-4 text-left"><span class="block text-sm font-semibold">Share as PDF</span><span class="block text-xs text-slate-300">Save or send the report as a PDF file</span></button>
@@ -1736,6 +1741,15 @@
             document.getElementById('shareOptionsBox').innerHTML = html;
             document.getElementById('shareModal').classList.remove('hidden');
             document.getElementById('shareModal').classList.add('flex');
+            document.getElementById('shareOptionsBox').scrollTop = 0;
+            setTimeout(updateShareMore, 30);
+        }
+        function updateShareMore() {
+            var b = document.getElementById('shareOptionsBox'), m = document.getElementById('shareMore');
+            if (!b || !m) return;
+            var more = b.scrollHeight - b.clientHeight > 6 && b.scrollTop + b.clientHeight < b.scrollHeight - 6;
+            m.classList.toggle('hidden', !more);
+            m.style.display = more ? 'flex' : 'none';
         }
 
         function closeShareModal() {
