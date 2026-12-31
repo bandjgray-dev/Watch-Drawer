@@ -670,6 +670,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.common.Scopes;
 import com.google.android.gms.common.api.Scope;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
@@ -712,13 +713,21 @@ public class DriveBackupPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("token", res.getAccessToken());
         String email = "";
+        String photo = "";
+        String name = "";
         try {
             GoogleSignInAccount a = res.toGoogleSignInAccount();
-            if (a != null && a.getEmail() != null) email = a.getEmail();
+            if (a != null) {
+                if (a.getEmail() != null) email = a.getEmail();
+                if (a.getPhotoUrl() != null) photo = a.getPhotoUrl().toString();
+                if (a.getDisplayName() != null) name = a.getDisplayName();
+            }
         } catch (Throwable t) {
-            // the email is only shown in the settings, it is optional
+            // name, photo and email are only shown in the settings, they are optional
         }
         ret.put("email", email);
+        ret.put("photo", photo);
+        ret.put("name", name);
         call.resolve(ret);
     }
 
@@ -745,7 +754,7 @@ public class DriveBackupPlugin extends Plugin {
     public void authorize(final PluginCall call) {
         final boolean silent = Boolean.TRUE.equals(call.getBoolean("silent", false));
         try {
-            AuthorizationRequest req = AuthorizationRequest.builder().setRequestedScopes(Arrays.asList(new Scope(SCOPE))).build();
+            AuthorizationRequest req = AuthorizationRequest.builder().setRequestedScopes(Arrays.asList(new Scope(SCOPE), new Scope(Scopes.EMAIL), new Scope(Scopes.PROFILE))).build();
             Identity.getAuthorizationClient(getActivity()).authorize(req)
                 .addOnSuccessListener(new OnSuccessListener<AuthorizationResult>() {
                     @Override

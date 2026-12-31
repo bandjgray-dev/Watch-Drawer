@@ -509,6 +509,7 @@
                         <div class="seg sm"><button type="button" data-tog="autobk" data-val="1" onclick="setTog('autobk',1)">On</button><button type="button" data-tog="autobk" data-val="0" onclick="setTog('autobk',0)">Off</button></div></div>
                     <div id="driveBox" class="hidden mt-4 pt-4 border-t border-slate-800">
                         <div class="min-w-0"><div class="text-[13px] font-medium text-slate-100">Google Drive backup <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div><div id="driveNote" class="text-xs text-slate-400 hidden"></div></div>
+                        <div id="driveProfile" class="hidden mt-3 flex items-center gap-3"><div id="driveAvatar" style="width:44px;height:44px;border-radius:50%;overflow:hidden;flex:none;background:#3c4043;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;border:2px solid #fff"></div><div class="min-w-0"><div id="driveName" class="text-[14px] font-medium text-slate-100" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div><div id="driveMail" class="text-xs text-slate-400" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div></div>
                         <div id="driveIntro" class="mt-2">
                             <p class="text-xs text-slate-400" style="line-height:1.5">Keep a safe copy of your whole collection, photos and records in your own Google Drive. If you lose, reset or upgrade your phone, sign in and restore everything in a minute. Your data goes only to your Drive, and nobody else can see it.</p>
                             <button type="button" id="driveConnectBtn" onclick="driveConnect()" style="display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:12px;height:46px;border-radius:999px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;font-family:Roboto,Arial,sans-serif;font-size:15px;font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,.3)"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></button>
@@ -2857,9 +2858,28 @@
             var box = document.getElementById('driveBox'); if (!box) return;
             box.classList.toggle('hidden', !IS_NATIVE); if (!IS_NATIVE) return;
             var acct = driveAcct(), last = driveLastText();
-            document.getElementById('driveNote').textContent = !acct ? '' : ('Signed in' + (acct !== 'connected' ? ' as ' + acct : '') + (last ? ' \u00b7 Last backup ' + last : ''));
+            document.getElementById('driveNote').textContent = !acct ? '' : ('Signed in' + (last ? ' \u00b7 Last backup ' + last : ''));
             document.getElementById('driveIntro').classList.toggle('hidden', !!acct);
             document.getElementById('driveNote').classList.toggle('hidden', !acct);
+            var prof = document.getElementById('driveProfile');
+            prof.classList.toggle('hidden', !acct);
+            if (acct) {
+                var ph = '', nm = '';
+                try { ph = localStorage.getItem('wv_drive_photo') || ''; nm = localStorage.getItem('wv_drive_name') || ''; } catch (e) {}
+                var mail = acct !== 'connected' ? acct : '';
+                var av = document.getElementById('driveAvatar');
+                var ini = ((nm || mail || 'G').trim().charAt(0) || 'G').toUpperCase();
+                av.textContent = ini;
+                if (ph) {
+                    var im = new Image();
+                    im.alt = ''; im.referrerPolicy = 'no-referrer';
+                    im.style.cssText = 'width:100%;height:100%;object-fit:cover';
+                    im.onload = function() { av.textContent = ''; av.appendChild(im); };
+                    im.src = ph;
+                }
+                document.getElementById('driveName').textContent = nm || mail || 'Google account';
+                document.getElementById('driveMail').textContent = nm ? mail : '';
+            }
             document.getElementById('driveActions').classList.toggle('hidden', !acct);
             var on = driveAutoOn();
             document.getElementById('drvAutoOn').classList.toggle('on', on); document.getElementById('drvAutoOff').classList.toggle('on', !on);
@@ -2869,6 +2889,7 @@
             if (!dp || !dp.authorize) throw new Error('not available');
             var r = await dp.authorize({ silent: !!silent });
             if (r && r.email) { try { localStorage.setItem('wv_drive_acct', r.email); } catch (e) {} }
+            if (r) { try { if (r.photo) localStorage.setItem('wv_drive_photo', r.photo); if (r.name) localStorage.setItem('wv_drive_name', r.name); } catch (e) {} }
             if (!r || !r.token) throw new Error('Google did not return access');
             return r.token;
         }
@@ -2885,7 +2906,7 @@
         async function uiDriveDisconnectNote() { return uiConfirm('Disconnect from Google Drive on this phone? Your backup stays in your Drive. To remove the app\'s access completely, use your Google Account settings.', 'Disconnect'); }
         async function driveDisconnect() {
             if (!(await uiDriveDisconnectNote())) return;
-            try { localStorage.removeItem('wv_drive_acct'); localStorage.removeItem('wv_drive_auto'); localStorage.removeItem('wv_drive_last'); } catch (e) {}
+            try { localStorage.removeItem('wv_drive_acct'); localStorage.removeItem('wv_drive_auto'); localStorage.removeItem('wv_drive_last'); localStorage.removeItem('wv_drive_photo'); localStorage.removeItem('wv_drive_name'); } catch (e) {}
             renderDriveBox();
         }
         function setDriveAuto(on) {
