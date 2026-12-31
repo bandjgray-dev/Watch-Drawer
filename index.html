@@ -2398,13 +2398,16 @@
             ['Backup and restore (manual)', 1, 1],
             ['Profiles for separate collections (up to 3)', 0, 1],
             ['Warranty information and documents', 0, 1],
+            ['Warranty expiry reminders (30 days ahead)', 0, 1],
+            ['Location tracker (where each watch is)', 0, 1],
             ['Service information with receipts', 0, 1],
             ['Insurance PDF and Excel reports', 0, 1],
             ['Share watch details as PDF or picture', 0, 1],
             ['Wear statistics charts', 0, 1],
             ['Custom fields and categories', 0, 1],
             ['Accent colours', 0, 1],
-            ['Automatic weekly backup', 0, 1]
+            ['Automatic weekly backup', 0, 1],
+            ['Google Drive backup and restore', 0, 1]
         ];
         function welcomeCell(v) { return v === 1 ? '<span style="color:var(--acc-t);font-weight:700">\u2713</span>' : v === 0 ? '<span class="text-slate-400">\u2013</span>' : '<span class="text-slate-100">' + esc(v) + '</span>'; }
         function maybeShowWelcome() {
@@ -2437,7 +2440,7 @@
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
         function protag() { return '<span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span>'; }
-        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Service history log'];
+        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Warranty expiry reminders, 30 days ahead', 'Location tracker: where each watch is', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Google Drive backup and restore', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Vault Pro.' : 'Unlock everything in Watch Vault Pro.';
             document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc-t);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
@@ -2459,7 +2462,7 @@
                     '<button type="button" onclick="setPro(false)" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Switch back to Free (test)</button>';
             } else {
                 var pct = Math.min(100, Math.round(n / PRO_LIMIT * 100));
-                el.innerHTML = '<span class="tag">Free</span><div class="text-xl font-semibold text-white mt-2">' + n + ' of ' + PRO_LIMIT + ' watches</div><div class="text-sm text-slate-400 mb-2">Unlock Pro for unlimited watches, warranty documents, reports, sharing, wear stats and more.</div>' +
+                el.innerHTML = '<span class="tag">Free</span><div class="text-xl font-semibold text-white mt-2">' + n + ' of ' + PRO_LIMIT + ' watches</div><div class="text-sm text-slate-400 mb-2">Unlock Pro for unlimited watches, warranty reminders, location tracker, Google Drive backup, reports, sharing, wear stats and more.</div>' +
                     '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:12px"><div style="height:100%;width:' + pct + '%;background:var(--acc);border-radius:999px"></div></div>' +
                     '<button type="button" onclick="openProModal(\'\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] active:scale-95 transition-all">Unlock Pro (test)</button>';
             }
