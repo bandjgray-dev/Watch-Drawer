@@ -601,8 +601,9 @@
         <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-6 shadow-2xl space-y-4">
             <p id="uiDialogMsg" class="text-sm text-slate-200 whitespace-pre-line"></p>
             <input id="uiDialogInput" type="text" class="hidden w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
-            <div class="flex gap-2 justify-end">
+            <div class="flex gap-2 justify-end flex-wrap">
                 <button id="uiDialogCancel" type="button" class="bg-slate-800 text-slate-300 font-semibold text-sm px-4 py-2.5 rounded-xl">Cancel</button>
+                <button id="uiDialogAlt" type="button" class="hidden bg-red-600 text-white font-semibold text-sm px-4 py-2.5 rounded-xl">Replace</button>
                 <button id="uiDialogOk" type="button" class="bg-indigo-600 text-white font-semibold text-sm px-5 py-2.5 rounded-xl">OK</button>
             </div>
         </div>
@@ -3735,9 +3736,13 @@
                     var backupSettings = (!Array.isArray(parsed) && parsed.settings) ? parsed.settings : null;
                     var wasEmpty = allWatchesList().length === 0;
                     hideBusy();
-                    var merge = await uiConfirm("Import " + imported.length + " watches" + (impProfiles && impProfiles.length > 1 ? " from " + impProfiles.length + " profiles" : "") + ".\nMerge them into your current collection? (Same-ID watches are updated.)", "Merge");
+                    var choice = await uiDialog("Import " + imported.length + " watches" + (impProfiles && impProfiles.length > 1 ? " from " + impProfiles.length + " profiles" : "") + ".\nMerge adds them to your current collection (same-ID watches are updated). Replace swaps your whole collection for this backup.", { ok: 'Merge', alt: 'Replace' });
                     var replace = false;
-                    if (!merge) { replace = await uiConfirm("Replace your whole collection with this backup instead?", "Replace", true); if (!replace) return; }
+                    if (!choice) return;
+                    if (choice === 'alt') {
+                        if (!wasEmpty) { replace = await uiConfirm("Replace your whole current collection with this backup? This cannot be undone.", "Replace", true); if (!replace) return; }
+                        else replace = true;
+                    }
                     if (impProfiles) {
                         importIntoProfiles(imported, impProfiles, replace);
                         if (replace) { if (cats.length) allCategories = cats; customFieldDefs = cfs; }
@@ -3776,14 +3781,16 @@
         function uiDialog(msg, o) {
             return new Promise(function(resolve) {
                 var d = document.getElementById('uiDialog'), inp = document.getElementById('uiDialogInput');
-                var ok = document.getElementById('uiDialogOk'), cancel = document.getElementById('uiDialogCancel');
+                var ok = document.getElementById('uiDialogOk'), cancel = document.getElementById('uiDialogCancel'), alt = document.getElementById('uiDialogAlt');
                 document.getElementById('uiDialogMsg').textContent = msg;
                 inp.classList.toggle('hidden', !o.input);
                 inp.value = ''; inp.placeholder = o.placeholder || '';
                 ok.textContent = o.ok || 'OK';
                 ok.className = (o.danger ? 'bg-red-600' : 'bg-indigo-600') + ' text-white font-semibold text-sm px-5 py-2.5 rounded-xl';
+                alt.classList.toggle('hidden', !o.alt); if (o.alt) alt.textContent = o.alt;
                 d.classList.remove('hidden'); d.classList.add('flex');
-                function done(v) { d.classList.add('hidden'); d.classList.remove('flex'); ok.onclick = cancel.onclick = inp.onkeydown = null; resolve(v); }
+                function done(v) { d.classList.add('hidden'); d.classList.remove('flex'); alt.classList.add('hidden'); ok.onclick = cancel.onclick = alt.onclick = inp.onkeydown = null; resolve(v); }
+                alt.onclick = function() { done('alt'); };
                 ok.onclick = function() { done(o.input ? inp.value : true); };
                 cancel.onclick = function() { done(o.input ? null : false); };
                 inp.onkeydown = function(e) { if (e.key === 'Enter') { e.preventDefault(); ok.onclick(); } };
