@@ -2049,9 +2049,9 @@
         }
         // ----- About window. The links are placeholders: when a page exists, put its address in url and it becomes a real link -----
         var ABOUT_LINKS = [
-            { label: 'Privacy policy', url: '' },
+            { label: 'Privacy policy', url: 'https://bandjgray-dev.github.io/Watch-Drawer/privacy.html' },
             { label: 'Terms of use', url: '' },
-            { label: 'Contact support', url: '' },
+            { label: 'Contact support', url: 'mailto:bandjgray@att.net?subject=Watch%20Drawer%20support' },
             { label: 'Rate Watch Drawer', url: '' },
             { label: 'Open-source licences', url: '' }
         ];
@@ -2065,7 +2065,7 @@
         }
         function aboutLink(i) {
             var l = ABOUT_LINKS[i]; if (!l) return;
-            if (l.url) { try { window.open(l.url, '_blank'); } catch (e) { location.href = l.url; } }
+            if (l.url) { if (/^mailto:/i.test(l.url)) { location.href = l.url; } else { try { window.open(l.url, '_blank'); } catch (e) { location.href = l.url; } } }
             else toast(l.label + ' will be added before the Play Store release');
         }
         function openAbout() {
