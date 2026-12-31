@@ -493,7 +493,7 @@
                     <div class="seg"><button type="button" data-layout="carousel" onclick="setLayout('carousel')">Carousel</button><button type="button" data-layout="list" onclick="setLayout('list')">List</button><button type="button" data-layout="grid" onclick="setLayout('grid')">Grid</button></div>
                     <div id="hapticTitle" class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Vibration when swiping</div>
                     <div id="hapticSeg" class="seg"><button type="button" data-hl="0" onclick="setHaptic(0)">Off</button><button type="button" data-hl="1" onclick="setHaptic(1)">Light</button><button type="button" data-hl="2" onclick="setHaptic(2)">Medium</button><button type="button" data-hl="3" onclick="setHaptic(3)">Strong</button></div>
-                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent colour <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
+                    <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mt-5 mb-2">Accent color <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></div>
                     <div class="flex gap-3" id="accRow"></div>
                 </section>
                 <div class="text-[13px] font-bold uppercase tracking-widest px-1 pt-2" style="color:var(--acc-t)">Data</div>
@@ -568,10 +568,10 @@
     </div>
     <div id="colorModal" class="hidden fixed inset-0 z-[250] flex items-center justify-center p-5" style="background:rgba(0,0,0,.6)">
         <div class="w-full max-w-sm rounded-3xl border border-slate-700 bg-slate-900 p-5">
-            <div class="text-base font-semibold text-slate-100 mb-3">Custom colour</div>
+            <div class="text-base font-semibold text-slate-100 mb-3">Custom color</div>
             <div id="cpPreview" class="rounded-full text-center font-medium py-3 mb-1" style="background:#6b8bd6">Preview</div>
             <div id="cpHex" class="text-xs text-slate-400 text-center mb-4"></div>
-            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Colour</div>
+            <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Color</div>
             <div style="height:10px;border-radius:999px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"></div>
             <input id="cpHue" type="range" min="0" max="360" step="1" oninput="cpInput()" style="width:100%;margin:2px 0 12px">
             <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Strength</div>
@@ -580,7 +580,7 @@
             <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Brightness</div>
             <div style="height:10px;border-radius:999px"></div>
             <input id="cpLit" type="range" min="25" max="75" step="1" oninput="cpInput()" style="width:100%;margin:2px 0 16px">
-            <div class="flex gap-3"><button type="button" onclick="closeColorPicker()" class="flex-1 rounded-full border border-slate-700 py-2.5 text-slate-100">Cancel</button><button type="button" onclick="saveColorPicker()" class="flex-1 rounded-full bg-indigo-600 py-2.5 font-medium">Use colour</button></div>
+            <div class="flex gap-3"><button type="button" onclick="closeColorPicker()" class="flex-1 rounded-full border border-slate-700 py-2.5 text-slate-100">Cancel</button><button type="button" onclick="saveColorPicker()" class="flex-1 rounded-full bg-indigo-600 py-2.5 font-medium">Use color</button></div>
         </div>
     </div>
     <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950 z-[300] overflow-y-auto">
@@ -2195,7 +2195,7 @@
                 function dropperIcon(h) { var c = !h ? '#ffffff' : lumOf(h) > 0.35 ? '#111827' : '#ffffff'; return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="' + c + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto;filter:drop-shadow(0 0 1.5px rgba(0,0,0,' + (h ? 0 : .6) + '))"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>'; }
                 row.innerHTML = ['gray', 'blue', 'gold', 'green', 'rose'].map(function(k) {
                     return '<button type="button" aria-label="' + ACCENTS[k].n + '" class="swatch' + (k === cur2 ? ' on' : '') + '" style="background:' + ACCENTS[k].d[0] + '" onclick="setAccent(\'' + k + '\')"></button>';
-                }).join('') + '<button type="button" aria-label="Custom colour" class="swatch' + (cur2 === 'custom' ? ' on' : '') + '" style="background:' + (cc || 'conic-gradient(#f87171,#fbbf24,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171)') + '" onclick="customSwatchTap()">' + dropperIcon(cc) + '</button>';
+                }).join('') + '<button type="button" aria-label="Custom color" class="swatch' + (cur2 === 'custom' ? ' on' : '') + '" style="background:' + (cc || 'conic-gradient(#f87171,#fbbf24,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171)') + '" onclick="customSwatchTap()">' + dropperIcon(cc) + '</button>';
             }
             try { renderDriveBox(); } catch (e) {}
             ['hapticTitle', 'hapticSeg'].forEach(function(id) { var e = document.getElementById(id); if (e) e.classList.toggle('hidden', !(IS_NATIVE && layoutMode === 'carousel')); });
@@ -2472,7 +2472,7 @@
             render();
         }
 
-        // ----- accent colour -----
+        // ----- accent color -----
         var ACCENTS = {
             blue:   { n: 'Blue',   d: ['#a8c7fa', '#bcd4fb', '#062e6f', '168,199,250', '#a8c7fa', '#eaf0fe'], l: ['#2f6fd6', '#3b7be5', '#ffffff', '29,95,208', '#1d5fd0', '#1d4fb0'] },
             gold:   { n: 'Gold',   d: ['#e6c068', '#f0d089', '#3a2a00', '230,192,104', '#e6c068', '#fbf0d2'], l: ['#b7791f', '#c98a2b', '#ffffff', '183,121,31', '#8a5a0a', '#7a4e08'] },
@@ -2502,7 +2502,7 @@
             ['Share watch details as PDF or picture', 0, 1],
             ['Wear statistics charts', 0, 1],
             ['Custom fields and categories', 0, 1],
-            ['Accent colours', 0, 1],
+            ['Accent colors', 0, 1],
             ['Automatic weekly backup', 0, 1],
             ['Google Drive backup and restore', 0, 1]
         ];
@@ -2537,7 +2537,7 @@
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
         function protag() { return '<span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span>'; }
-        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Warranty expiry reminders, 30 days ahead', 'Location tracker: where each watch is', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colours', 'Automatic weekly backups', 'Google Drive backup and restore', 'Service history log'];
+        var PRO_LIST = ['Unlimited watches', 'Up to 3 profiles for separate collections', 'Warranty info and documents on every watch', 'Warranty expiry reminders, 30 days ahead', 'Location tracker: where each watch is', 'Insurance report (PDF) and Excel spreadsheet', 'Share watch details as PDF or picture', 'Wear statistics charts', 'Custom fields and categories', 'Accent colors', 'Automatic weekly backups', 'Google Drive backup and restore', 'Service history log'];
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Drawer Pro.' : 'Unlock everything in Watch Drawer Pro.';
             document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc-t);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
@@ -2708,9 +2708,9 @@
             st.setProperty('--acc', v[0]); st.setProperty('--acc-h', v[1]); st.setProperty('--acc-on', v[2]);
             st.setProperty('--acc-rgb', v[3]); st.setProperty('--acc-t', v[4]); st.setProperty('--acc-chip', v[5]);
         }
-        function setAccent(k) { if (k !== 'gray' && !proGate('Accent colours')) return; try { localStorage.setItem('wv_accent', k); } catch (e) {} applyAccent(); renderSettingsToggles(); }
+        function setAccent(k) { if (k !== 'gray' && !proGate('Accent colors')) return; try { localStorage.setItem('wv_accent', k); } catch (e) {} applyAccent(); renderSettingsToggles(); }
         function customSwatchTap() {
-            if (!proGate('Accent colours')) return;
+            if (!proGate('Accent colors')) return;
             if (customHex() && curAccent() !== 'custom') { setAccent('custom'); return; }
             openColorPicker();
         }
