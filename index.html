@@ -729,7 +729,7 @@
 
         function openIDB() {
             return new Promise(function(resolve, reject) {
-                var request = indexedDB.open('WatchVaultMassiveDB', 3);
+                var request = indexedDB.open('WatchDrawerDB', 3);
                 request.onupgradeneeded = function(e) {
                     var db = e.target.result;
                     if (!db.objectStoreNames.contains('vault')) {
@@ -2935,12 +2935,12 @@
             var d = backupDest();
             Array.prototype.forEach.call(box.querySelectorAll('[data-dest]'), function(b) { b.classList.toggle('on', b.dataset.dest === d); });
             var dn = document.getElementById('destNote'); if (dn) dn.textContent = d === 'docs'
-                ? 'Documents/WatchVault folder'
+                ? 'Documents/WatchDrawer folder'
                 : 'Pick Drive, email or another app';
         }
 
         // ----- Google Drive backup: hidden app folder in the user's own Drive -----
-        var DRIVE_FILE = 'watch-vault-backup.zip';
+        var DRIVE_FILE = 'watch-drawer-backup.zip', DRIVE_FILE_OLD = 'watch-vault-backup.zip';
         function drivePlugin() { try { return window.Capacitor.registerPlugin('DriveBackup'); } catch (e) { return NP('DriveBackup'); } }
         function driveAcct() { try { return localStorage.getItem('wv_drive_acct') || ''; } catch (e) { return ''; } }
         function driveAutoOn() { try { return localStorage.getItem('wv_drive_auto') === '1'; } catch (e) { return false; } }
@@ -3044,19 +3044,21 @@
                 if (!proGate('Google Drive backup')) return;
                 showBusy('Checking Google Drive...');
                 var token = await driveToken(false), dp = drivePlugin();
-                var inf = await dp.info({ token: token, name: DRIVE_FILE });
+                var useName = DRIVE_FILE;
+                var inf = await dp.info({ token: token, name: useName });
+                if (!inf || !inf.exists) { useName = DRIVE_FILE_OLD; inf = await dp.info({ token: token, name: useName }); }
                 hideBusy();
                 if (!inf || !inf.exists) { toast('No backup found in your Google Drive yet.'); return; }
                 var when = inf.modifiedTime ? new Date(inf.modifiedTime).toLocaleString() : 'unknown date';
                 var mb = inf.size ? ' (' + (Math.round(Number(inf.size) / 104857.6) / 10) + ' MB)' : '';
                 if (!(await uiConfirm('Restore the Drive backup from ' + when + mb + '? You can choose to merge or replace on the next step.', 'Continue'))) return;
                 showBusy('Downloading from Google Drive...');
-                var d = await dp.download({ token: token, name: DRIVE_FILE, dest: 'drive-restore.zip' });
+                var d = await dp.download({ token: token, name: useName, dest: 'drive-restore.zip' });
                 var resp = await fetch(window.Capacitor.convertFileSrc('file://' + d.path));
                 if (!resp.ok) throw new Error('Could not read the downloaded file');
                 var blob = await resp.blob();
                 hideBusy();
-                importBackupFile(new File([blob], 'watch-vault-backup.zip', { type: 'application/zip' }));
+                importBackupFile(new File([blob], 'watch-drawer-backup.zip', { type: 'application/zip' }));
             } catch (e) { hideBusy(); console.error(e); toast(driveErr(e)); }
         }
         async function autoBackupCheck() {
@@ -3071,12 +3073,12 @@
                             var bf = getBackupPlugin();
                             try {
                                 var zr = await saveZipToDocuments();
-                                if (zr.d && zr.d.saved) { setLastBackup(); renderBackupStatus(); toast('Weekly backup saved to ' + (zr.d.path || 'Documents/WatchVault')); done = true; }
+                                if (zr.d && zr.d.saved) { setLastBackup(); renderBackupStatus(); toast('Weekly backup saved to ' + (zr.d.path || 'Documents/WatchDrawer')); done = true; }
                             } catch (e) { console.error(e); }
                             if (!done && bf && bf.saveToDocuments) {
                                 var json = await backupJson();
-                                var d = await bf.saveToDocuments({ data: json, fileName: 'watch-vault-backup.json' });
-                                if (d && d.saved) { setLastBackup(); renderBackupStatus(); toast('Weekly backup saved to ' + (d.path || 'Documents/WatchVault')); done = true; }
+                                var d = await bf.saveToDocuments({ data: json, fileName: 'watch-drawer-backup.json' });
+                                if (d && d.saved) { setLastBackup(); renderBackupStatus(); toast('Weekly backup saved to ' + (d.path || 'Documents/WatchDrawer')); done = true; }
                             }
                         } catch (e) { console.error(e); }
                     }
@@ -3234,7 +3236,7 @@
         }
         // native: build the zip in the app cache one piece at a time (never the whole thing in memory)
         async function makeZipInCache() {
-            var Fs = NP('Filesystem'), name = 'watch-vault-backup.zip', first = true;
+            var Fs = NP('Filesystem'), name = 'watch-drawer-backup.zip', first = true;
             var skipped = await writeBackupZip(async function(blob) {
                 var b64 = await blobToB64(blob);
                 if (first) { first = false; await Fs.writeFile({ path: name, data: b64, directory: 'CACHE' }); }
@@ -3517,9 +3519,9 @@
             var json = await backupJson();
             var bf = backupDest() === 'share' ? null : getBackupPlugin();
             if (bf) {
-                // 1) preferred: one file in Documents/WatchVault that is simply overwritten each time
+                // 1) preferred: one file in Documents/WatchDrawer that is simply overwritten each time
                 try {
-                    var d = await bf.saveToDocuments({ data: json, fileName: 'watch-vault-backup.json' });
+                    var d = await bf.saveToDocuments({ data: json, fileName: 'watch-drawer-backup.json' });
                     if (d && d.saved) {
                         setLastBackup();
                         renderBackupStatus();
@@ -3529,7 +3531,7 @@
                 } catch (e) { console.error(e); }
                 // 2) fallback: let the person pick a file once
                 try {
-                    var res = await bf.save({ data: json, fileName: 'watch-vault-backup.json' });
+                    var res = await bf.save({ data: json, fileName: 'watch-drawer-backup.json' });
                     if (res && res.saved) {
                         setLastBackup();
                         renderBackupStatus();
@@ -3540,7 +3542,7 @@
             }
             // 3) last resort: share sheet
             try {
-                var r = await NP('Filesystem').writeFile({ path: 'watch-vault-backup.json', data: json, directory: 'CACHE', encoding: 'utf8' });
+                var r = await NP('Filesystem').writeFile({ path: 'watch-drawer-backup.json', data: json, directory: 'CACHE', encoding: 'utf8' });
                 await NP('Share').share({ title: 'Watch Drawer backup', text: 'Watch Drawer backup file', files: [r.uri], dialogTitle: 'Save your backup' });
                 setLastBackup();
                 renderBackupStatus();
@@ -3737,7 +3739,7 @@
                         if (perm !== 'granted') handle = null;
                     }
                     if (!handle) {
-                        handle = await window.showSaveFilePicker({ suggestedName: 'watch-vault-backup.' + ext, types: [{ description: 'Watch Drawer backup', accept: ext === 'zip' ? { 'application/zip': ['.zip'] } : { 'application/json': ['.json'] } }] });
+                        handle = await window.showSaveFilePicker({ suggestedName: 'watch-drawer-backup.' + ext, types: [{ description: 'Watch Drawer backup', accept: ext === 'zip' ? { 'application/zip': ['.zip'] } : { 'application/json': ['.json'] } }] });
                         await setBackupHandle(handle);
                     }
                     var wr = await handle.createWritable();
@@ -3755,7 +3757,7 @@
             var url = URL.createObjectURL(blob);
             var dl = document.createElement('a');
             dl.href = url;
-            dl.download = "watch-vault-backup." + ext;
+            dl.download = "watch-drawer-backup." + ext;
             document.body.appendChild(dl);
             dl.click();
             dl.remove();

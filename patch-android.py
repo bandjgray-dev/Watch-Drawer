@@ -147,16 +147,16 @@ public class BackupFilePlugin extends Plugin {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/json");
-        intent.putExtra(Intent.EXTRA_TITLE, call.getString("fileName", "watch-vault-backup.json"));
+        intent.putExtra(Intent.EXTRA_TITLE, call.getString("fileName", "watch-drawer-backup.json"));
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(call, intent, "pickResult");
     }
 
-    // Saves (and later overwrites) one file in Documents/WatchVault without opening any picker
+    // Saves (and later overwrites) one file in Documents/WatchDrawer without opening any picker
     @PluginMethod
     public void saveToDocuments(PluginCall call) {
         String data = call.getString("data");
-        String name = call.getString("fileName", "watch-vault-backup.json");
+        String name = call.getString("fileName", "watch-drawer-backup.json");
         String src = call.getString("srcPath");
         if (data == null && src == null) {
             call.reject("No data");
@@ -169,7 +169,7 @@ public class BackupFilePlugin extends Plugin {
         try {
             ContentResolver resolver = getContext().getContentResolver();
             Uri collection = MediaStore.Files.getContentUri("external");
-            String rel = Environment.DIRECTORY_DOCUMENTS + "/WatchVault";
+            String rel = Environment.DIRECTORY_DOCUMENTS + "/WatchDrawer";
             Uri target = null;
             Cursor c = resolver.query(collection, new String[] { MediaStore.MediaColumns._ID },
                 MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
@@ -418,7 +418,7 @@ public class VaultDbPlugin extends Plugin {
 
     private static class Helper extends SQLiteOpenHelper {
         Helper(Context c) {
-            super(c, "watchvault.db", null, 1);
+            super(c, "watchdrawer.db", null, 1);
         }
 
         @Override
