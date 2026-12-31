@@ -2218,12 +2218,12 @@
             Array.prototype.forEach.call(document.querySelectorAll('[data-wv]'), function(b) { b.classList.toggle('on', b.dataset.wv === wearView); });
             var cutoff = '';
             if (wearRange !== 'all') { var d = new Date(); d.setDate(d.getDate() - Number(wearRange)); cutoff = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-            var rows = [], total = 0;
+            var rows = [], zeroRows = [], total = 0;
             watches.forEach(function(w) {
                 if (String(w.salePrice == null ? '' : w.salePrice).trim() !== '') return;
                 var n = (w.wears || []).filter(function(x) { return !cutoff || x >= cutoff; }).length;
                 total += n;
-                if (n > 0) rows.push({ w: w, n: n });
+                if (n > 0) rows.push({ w: w, n: n }); else zeroRows.push({ w: w, n: 0 });
             });
             rows.sort(function(a, b) { return b.n - a.n; });
             sub.textContent = total ? total + ' wear' + (total === 1 ? '' : 's') + ' logged' + (wearRange === 'all' ? '' : ' in this period') : 'Nothing logged yet';
@@ -2238,19 +2238,19 @@
                     arcs += '<circle cx="95" cy="95" r="70" stroke="' + g.c + '" stroke-dasharray="' + Math.max(0, len - gap).toFixed(1) + ' ' + C.toFixed(1) + '" stroke-dashoffset="' + (-off).toFixed(1) + '"/>';
                     off += len;
                 });
-                box.innerHTML = '<div style="display:flex;justify-content:center;margin-bottom:12px"><svg width="190" height="190" viewBox="0 0 190 190" role="img" aria-label="Donut chart of wears per watch"><g transform="rotate(-90 95 95)" fill="none" stroke-width="26">' + arcs + '</g><text x="95" y="93" text-anchor="middle" font-size="30" font-weight="500" fill="#fff">' + total + '</text><text x="95" y="113" text-anchor="middle" font-size="12" fill="#9a9aa5">wears</text></svg></div>' +
+                box.innerHTML = '<div class="text-xs font-semibold uppercase tracking-wider text-slate-400 text-center mb-2">' + (rows.length > 5 ? 'Top 5 most worn watches' : 'Most worn watches') + '</div><div style="display:flex;justify-content:center;margin-bottom:12px"><svg width="190" height="190" viewBox="0 0 190 190" role="img" aria-label="Donut chart of wears per watch"><g transform="rotate(-90 95 95)" fill="none" stroke-width="26">' + arcs + '</g><text x="95" y="93" text-anchor="middle" font-size="30" font-weight="500" fill="#fff">' + total + '</text><text x="95" y="113" text-anchor="middle" font-size="12" fill="#9a9aa5">wears</text></svg></div>' +
                     segs.map(function(g) { return '<div style="display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px" class="text-white"><span style="width:12px;height:12px;border-radius:50%;background:' + g.c + ';flex:none"></span><span class="truncate" style="flex:1;min-width:0">' + esc(g.label) + '</span><span class="text-slate-400" style="flex:none">' + Math.round(g.n / total * 100) + '%</span></div>'; }).join('');
                 return;
             }
-            var top = wearShowAll ? rows : rows.slice(0, 10), max = top[0].n;
+            var top = wearShowAll ? rows.concat(zeroRows) : rows.slice(0, 10), max = rows[0].n, hasMore = rows.length > 10 || zeroRows.length > 0, totalCount = rows.length + zeroRows.length;
             box.innerHTML = top.map(function(r, i) {
-                var w = r.w, pct = Math.max(6, Math.round(r.n / max * 100));
+                var w = r.w, pct = r.n ? Math.max(6, Math.round(r.n / max * 100)) : 0;
                 var img = w.thumb || (w.images && w.images[0]) || '';
                 var th = img ? '<img src="' + esc(img) + '" alt="" style="width:36px;height:36px;border-radius:10px;object-fit:cover;flex:none">' : '<div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.08);flex:none"></div>';
                 return '<div class="flex items-center gap-3 mb-3" style="display:flex">' + th +
                     '<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px" class="text-white"><span class="truncate">' + esc((w.brand || '') + ' ' + (w.model || '')) + '</span><span class="text-slate-400" style="flex:none">' + r.n + '&times;</span></div>' +
                     '<div style="height:10px;border-radius:999px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden"><div style="height:100%;width:' + pct + '%;border-radius:999px;background:var(--acc-t);opacity:' + (i === 0 ? '1' : '.6') + '"></div></div></div></div>';
-            }).join('') + (rows.length > 10 ? '<button type="button" onclick="toggleWearAll()" class="w-full text-center text-[13px] font-semibold py-2" style="color:var(--acc-t)">' + (wearShowAll ? 'Show top 10' : 'Show all ' + rows.length + ' watches') + '</button>' : '');
+            }).join('') + (hasMore ? '<button type="button" onclick="toggleWearAll()" class="w-full text-center text-[13px] font-semibold py-2" style="color:var(--acc-t)">' + (wearShowAll ? (rows.length >= 10 ? 'Show top 10' : 'Show worn only') : 'Show all ' + totalCount + ' watches') + '</button>' : '');
         }
         var wearShowAll = false;
         function toggleWearAll() { wearShowAll = !wearShowAll; renderWearStats(); }
