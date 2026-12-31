@@ -984,6 +984,20 @@
                 return new Promise(function(res, rej) { var fr = new FileReader(); fr.onload = function() { res(String(fr.result)); }; fr.onerror = function() { rej(fr.error); }; fr.readAsDataURL(b); });
             });
         }
+        // App look and behaviour settings that travel with a backup (not things tied to this phone, like the Pro unlock or the Google sign-in)
+        var BACKUP_SETTING_KEYS = ['wv_theme', 'wv_accent', 'wv_accent_custom', 'wv_layout', 'wv_haptic_lvl', 'wv_wearview', 'wv_sort', 'wv_photo_q', 'wv_autobackup'];
+        function settingsSnapshot() {
+            var o = {};
+            try { BACKUP_SETTING_KEYS.forEach(function(k) { var v = localStorage.getItem(k); if (v !== null && v !== '') o[k] = String(v).slice(0, 200); }); } catch (e) {}
+            return o;
+        }
+        function applySettingsFromBackup(st) {
+            if (!st || typeof st !== 'object' || Array.isArray(st)) return false;
+            var n = 0;
+            try { BACKUP_SETTING_KEYS.forEach(function(k) { if (typeof st[k] === 'string' && st[k].length <= 200) { localStorage.setItem(k, st[k]); n++; } }); } catch (e) {}
+            return n > 0;
+        }
+
         async function backupJson() {
             var out = [], everyWatch = allWatchesList();
             for (var i = 0; i < everyWatch.length; i++) {
@@ -993,7 +1007,7 @@
                 if (c.serviceLog) { var slo = []; for (var sk = 0; sk < c.serviceLog.length; sk++) { var se = Object.assign({}, c.serviceLog[sk]); var rl = []; for (var rk = 0; rk < (se.receipts || []).length; rk++) rl.push(await imgToDataUrl(se.receipts[rk])); se.receipts = rl; slo.push(se); } c.serviceLog = slo; }
                 out.push(c);
             }
-            return JSON.stringify({ watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs }, null, 2);
+            return JSON.stringify({ watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs, settings: settingsSnapshot() }, null, 2);
         }
 
         document.addEventListener('DOMContentLoaded', loadVaultData);
@@ -3124,7 +3138,7 @@
                 }
                 out.push(c);
             }
-            var meta = JSON.stringify({ format: 'watchvault-zip-1', watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs }, null, 2);
+            var meta = JSON.stringify({ format: 'watchvault-zip-1', watches: out, profiles: profiles, categories: allCategories, customFields: customFieldDefs, settings: settingsSnapshot() }, null, 2);
             await z.add('data.json', new TextEncoder().encode(meta));
             await z.finish();
             return skipped;
@@ -3703,6 +3717,8 @@
                     var cfs = (!Array.isArray(parsed) && Array.isArray(parsed.customFields)) ? parsed.customFields.map(String).filter(Boolean) : [];
                     imported.forEach(function(w) { Object.keys(w.customFields || {}).forEach(function(k) { if (cfs.indexOf(k) === -1) cfs.push(k); }); });
                     var impProfiles = (!Array.isArray(parsed) && Array.isArray(parsed.profiles)) ? cleanProfiles(parsed.profiles) : null;
+                    var backupSettings = (!Array.isArray(parsed) && parsed.settings) ? parsed.settings : null;
+                    var wasEmpty = allWatchesList().length === 0;
                     hideBusy();
                     var merge = await uiConfirm("Import " + imported.length + " watches" + (impProfiles && impProfiles.length > 1 ? " from " + impProfiles.length + " profiles" : "") + ".\nMerge them into your current collection? (Same-ID watches are updated.)", "Merge");
                     var replace = false;
@@ -3730,7 +3746,10 @@
                     hideBusy();
                     renderCategoryFilters();
                     render();
-                    if (ok) toast("Collection imported!");
+                    var restyled = false;
+                    if (ok && backupSettings && (replace || wasEmpty)) restyled = applySettingsFromBackup(backupSettings);
+                    if (ok) toast(restyled ? "Collection and settings restored" : "Collection imported!");
+                    if (restyled) setTimeout(function() { location.reload(); }, 1200);
                 } catch (err) { hideBusy(); console.error(err); toast("Could not read that backup file."); }
             })();
         }
