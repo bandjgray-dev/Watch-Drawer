@@ -1730,7 +1730,8 @@
             getShareItems(w).forEach(function(item) {
                 var v = String(item.val);
                 if (v.length > 60) v = v.slice(0, 60) + '…';
-                html += '<label class="' + rowCls + '"><input type="checkbox" id="' + item.id + '" ' + (item.def ? 'checked' : '') + ' class="rounded accent-indigo-600 mt-0.5"><span>' + esc(item.label) + ': ' + esc(v) + '</span></label>';
+                var longText = item.id === 'sb_service' || item.id === 'sb_desc';
+                html += '<label class="' + rowCls + '"><input type="checkbox" id="' + item.id + '" ' + (item.def ? 'checked' : '') + ' class="rounded accent-indigo-600 mt-0.5"><span>' + esc(item.label) + (longText ? '' : ': ' + esc(v)) + '</span></label>';
             });
             if (w.images && w.images.length) {
                 html += '<label class="' + rowCls + '"><input type="checkbox" id="sb_cover" checked class="rounded accent-indigo-600 mt-0.5"><span>Cover photo (large, at the top)</span></label>';
