@@ -2861,6 +2861,10 @@
             document.getElementById('driveNote').textContent = !acct ? '' : ('Signed in' + (last ? ' \u00b7 Last backup ' + last : ''));
             document.getElementById('driveIntro').classList.toggle('hidden', !!acct);
             document.getElementById('driveNote').classList.toggle('hidden', !acct);
+            if (acct && !window.__driveProfTried) {
+                var hasPh = ''; try { hasPh = localStorage.getItem('wv_drive_photo') || ''; } catch (e) {}
+                if (!hasPh && isPro()) { window.__driveProfTried = true; setTimeout(function() { driveToken(true).then(function() { renderDriveBox(); }).catch(function() {}); }, 1500); }
+            }
             var prof = document.getElementById('driveProfile');
             prof.classList.toggle('hidden', !acct);
             if (acct) {

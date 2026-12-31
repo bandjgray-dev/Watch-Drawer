@@ -709,26 +709,64 @@ public class DriveBackupPlugin extends Plugin {
         }
     }
 
-    private void resolveAuth(PluginCall call, AuthorizationResult res) {
-        JSObject ret = new JSObject();
-        ret.put("token", res.getAccessToken());
-        String email = "";
-        String photo = "";
-        String name = "";
+    private JSONObject getJson(String url, String token) {
         try {
-            GoogleSignInAccount a = res.toGoogleSignInAccount();
-            if (a != null) {
-                if (a.getEmail() != null) email = a.getEmail();
-                if (a.getPhotoUrl() != null) photo = a.getPhotoUrl().toString();
-                if (a.getDisplayName() != null) name = a.getDisplayName();
-            }
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            if (c.getResponseCode() != 200) return null;
+            return new JSONObject(readAll(c.getInputStream()));
         } catch (Throwable t) {
-            // name, photo and email are only shown in the settings, they are optional
+            return null;
         }
-        ret.put("email", email);
-        ret.put("photo", photo);
-        ret.put("name", name);
-        call.resolve(ret);
+    }
+
+    private void resolveAuth(final PluginCall call, final AuthorizationResult res) {
+        final String token = res.getAccessToken();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String email = "";
+                String photo = "";
+                String name = "";
+                try {
+                    GoogleSignInAccount a = res.toGoogleSignInAccount();
+                    if (a != null) {
+                        if (a.getEmail() != null) email = a.getEmail();
+                        if (a.getPhotoUrl() != null) photo = a.getPhotoUrl().toString();
+                        if (a.getDisplayName() != null) name = a.getDisplayName();
+                    }
+                } catch (Throwable t) {
+                    // optional
+                }
+                if (photo.length() == 0 || email.length() == 0) {
+                    // 1) Google's userinfo (needs the profile and email permission)
+                    JSONObject u = getJson("https://www.googleapis.com/oauth2/v3/userinfo", token);
+                    if (u != null) {
+                        if (email.length() == 0) email = u.optString("email", "");
+                        if (photo.length() == 0) photo = u.optString("picture", "");
+                        if (name.length() == 0) name = u.optString("name", "");
+                    }
+                }
+                if (photo.length() == 0 || email.length() == 0) {
+                    // 2) the Drive "about" call, which works with the Drive permission alone
+                    JSONObject d = getJson("https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,photoLink)", token);
+                    JSONObject du = d == null ? null : d.optJSONObject("user");
+                    if (du != null) {
+                        if (email.length() == 0) email = du.optString("emailAddress", "");
+                        if (photo.length() == 0) photo = du.optString("photoLink", "");
+                        if (name.length() == 0) name = du.optString("displayName", "");
+                    }
+                }
+                JSObject ret = new JSObject();
+                ret.put("token", token);
+                ret.put("email", email);
+                ret.put("photo", photo);
+                ret.put("name", name);
+                call.resolve(ret);
+            }
+        }).start();
     }
 
     private void onAuthResult(ActivityResult result) {
