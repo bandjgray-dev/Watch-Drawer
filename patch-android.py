@@ -37,14 +37,10 @@ if 'play-services-auth' not in s:
 open(path, 'w').write(s)
 print('Patched build.gradle, versionCode', run)
 
-# ---------- AndroidManifest.xml: permission to install the downloaded update ----------
+# ---------- AndroidManifest.xml: vibrate permission (no install permission: Play builds do not self-update) ----------
 mpath = 'android/app/src/main/AndroidManifest.xml'
 if os.path.exists(mpath):
     m = open(mpath).read()
-    if 'REQUEST_INSTALL_PACKAGES' not in m:
-        m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>')
-        open(mpath, 'w').write(m)
-        print('Added REQUEST_INSTALL_PACKAGES')
     m = open(mpath).read()
     if 'android.permission.VIBRATE' not in m:
         m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>')
@@ -275,55 +271,6 @@ public class AppUpdatePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Could not read the app version");
         }
-    }
-
-    @PluginMethod
-    public void install(final PluginCall call) {
-        final String url = call.getString("url");
-        if (url == null) {
-            call.reject("No url");
-            return;
-        }
-        if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
-            Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
-            s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(s);
-            JSObject ret = new JSObject();
-            ret.put("needsPermission", true);
-            call.resolve(ret);
-            return;
-        }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    File out = new File(getContext().getCacheDir(), "update.apk");
-                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setInstanceFollowRedirects(true);
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(60000);
-                    try (InputStream in = c.getInputStream(); FileOutputStream fo = new FileOutputStream(out)) {
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = in.read(buf)) > 0) {
-                            fo.write(buf, 0, n);
-                        }
-                    } finally {
-                        c.disconnect();
-                    }
-                    Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", out);
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(uri, "application/vnd.android.package-archive");
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(i);
-                    JSObject ret = new JSObject();
-                    ret.put("started", true);
-                    call.resolve(ret);
-                } catch (Exception e) {
-                    call.reject("Download failed: " + e.getMessage());
-                }
-            }
-        }).start();
     }
 }
 '''
