@@ -716,13 +716,38 @@ public class DriveBackupPlugin extends Plugin {
         }).start();
     }
 
+    // Diagnostic: the SHA-1 of the key this installed app is signed with (must match an Android OAuth client in Google Cloud)
+    private String appSha1() {
+        try {
+            android.content.pm.PackageManager pm = getContext().getPackageManager();
+            String pkg = getContext().getPackageName();
+            android.content.pm.Signature[] sigs;
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+                sigs = pi.signingInfo.getApkContentsSigners();
+            } else {
+                android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES);
+                sigs = pi.signatures;
+            }
+            byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest(sigs[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < d.length; i++) {
+                if (i > 0) sb.append(':');
+                sb.append(String.format("%02X", d[i] & 0xff));
+            }
+            return pkg + " " + sb.toString();
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
+
     private void onAuthResult(ActivityResult result) {
         PluginCall call = pending;
         pending = null;
         if (call == null) return;
         try {
             if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
-                call.reject("Cancelled");
+                call.reject("Cancelled (result " + result.getResultCode() + ") key=" + appSha1());
                 return;
             }
             AuthorizationResult res = Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData());

@@ -3005,7 +3005,12 @@
                 await driveToken(false);
                 try { if (!driveAcct()) localStorage.setItem('wv_drive_acct', 'connected'); } catch (e) {}
                 hideBusy(); toast('Connected to Google Drive');
-            } catch (e) { hideBusy(); console.error(e); toast(driveErr(e)); }
+            } catch (e) {
+                hideBusy(); console.error(e);
+                var em = String((e && e.message) || e || '');
+                if (/key=/.test(em)) uiDialog('Google sign-in was cancelled.\n\nDetails (send these to support):\n' + em, { ok: 'OK' });
+                else toast(driveErr(e));
+            }
             renderDriveBox();
         }
         async function uiDriveDisconnectNote() { return uiConfirm('Disconnect from Google Drive on this phone? Your backup stays in your Drive. To remove the app\'s access completely, use your Google Account settings.', 'Disconnect'); }
