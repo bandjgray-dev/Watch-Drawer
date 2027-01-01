@@ -3865,8 +3865,8 @@
                 inp.value = ''; inp.placeholder = o.placeholder || '';
                 ok.textContent = o.ok || 'OK';
                 ok.className = (o.danger ? 'bg-red-600' : 'bg-indigo-600') + ' text-white font-semibold text-sm px-5 py-2.5 rounded-xl';
-                alt.classList.toggle('hidden', !o.alt); if (o.alt) alt.textContent = o.alt;
-                alt.className = (o.altNeutral ? 'bg-slate-700' : 'bg-red-600') + ' text-white font-semibold text-sm px-4 py-2.5 rounded-xl';
+                alt.className = (o.altNeutral ? 'bg-slate-700' : 'bg-red-600') + ' text-white font-semibold text-sm px-4 py-2.5 rounded-xl' + (o.alt ? '' : ' hidden');
+                if (o.alt) alt.textContent = o.alt;
                 d.classList.remove('hidden'); d.classList.add('flex');
                 function done(v) { d.classList.add('hidden'); d.classList.remove('flex'); alt.classList.add('hidden'); ok.onclick = cancel.onclick = alt.onclick = inp.onkeydown = null; resolve(v); }
                 alt.onclick = function() { done('alt'); };

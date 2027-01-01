@@ -639,6 +639,8 @@ import org.json.JSONObject;
 public class DriveBackupPlugin extends Plugin {
     private static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
     private ActivityResultLauncher<IntentSenderRequest> launcher;
+    private ActivityResultLauncher<android.content.Intent> legacyLauncher;
+    private String legacyWhy = "";
     private PluginCall pending;
 
     @Override
@@ -649,6 +651,12 @@ public class DriveBackupPlugin extends Plugin {
                 @Override
                 public void onActivityResult(ActivityResult result) {
                     onAuthResult(result);
+                }
+            });
+            legacyLauncher = act.getActivityResultRegistry().register("wv_drive_legacy", new ActivityResultContracts.StartActivityForResult(), new ActivityResultCallback<ActivityResult>() {
+                @Override
+                public void onActivityResult(ActivityResult result) {
+                    onLegacyResult(result);
                 }
             });
         } catch (Throwable t) {
@@ -741,13 +749,61 @@ public class DriveBackupPlugin extends Plugin {
         }
     }
 
+    // Fallback: Google's older sign-in route. If the newer one is refused, this either works or reports a clear status code.
+    private boolean startLegacy(PluginCall call, String why) {
+        try {
+            if (legacyLauncher == null) return false;
+            legacyWhy = why;
+            com.google.android.gms.auth.api.signin.GoogleSignInOptions gso = new com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN).requestEmail().requestScopes(new Scope(SCOPE)).build();
+            com.google.android.gms.auth.api.signin.GoogleSignInClient c = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(getActivity(), gso);
+            pending = call;
+            legacyLauncher.launch(c.getSignInIntent());
+            return true;
+        } catch (Throwable t) {
+            pending = null;
+            return false;
+        }
+    }
+
+    private void onLegacyResult(ActivityResult result) {
+        final PluginCall call = pending;
+        pending = null;
+        if (call == null) return;
+        try {
+            com.google.android.gms.tasks.Task<GoogleSignInAccount> task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(result.getData());
+            final GoogleSignInAccount a = task.getResult(ApiException.class);
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        String token = com.google.android.gms.auth.GoogleAuthUtil.getToken(getContext(), a.getAccount(), "oauth2:" + SCOPE);
+                        JSObject ret = new JSObject();
+                        ret.put("token", token);
+                        ret.put("email", a.getEmail() == null ? "" : a.getEmail());
+                        ret.put("photo", a.getPhotoUrl() == null ? "" : a.getPhotoUrl().toString());
+                        ret.put("name", a.getDisplayName() == null ? "" : a.getDisplayName());
+                        call.resolve(ret);
+                    } catch (Throwable t) {
+                        call.reject(legacyWhy + " legacy-token=" + t.getMessage());
+                    }
+                }
+            }).start();
+        } catch (ApiException e) {
+            call.reject(legacyWhy + " legacy=" + e.getStatusCode());
+        } catch (Throwable t) {
+            call.reject(legacyWhy + " legacy-err=" + t.getMessage());
+        }
+    }
+
     private void onAuthResult(ActivityResult result) {
         PluginCall call = pending;
         pending = null;
         if (call == null) return;
         try {
             if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
-                call.reject("Cancelled (result " + result.getResultCode() + ") key=" + appSha1());
+                String why = "Cancelled (result " + result.getResultCode() + ") key=" + appSha1();
+                if (startLegacy(call, why)) return;
+                call.reject(why);
                 return;
             }
             AuthorizationResult res = Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData());
