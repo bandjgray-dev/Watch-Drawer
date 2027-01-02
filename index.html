@@ -2950,7 +2950,7 @@
             var m = String((e && e.message) || e || '');
             if (/cancel/i.test(m)) return 'Cancelled.';
             if (/needs-consent/i.test(m)) return 'Please connect to Google again.';
-            if (/missing-drive-permission|insufficient authentication scopes/i.test(m)) return 'The Google Drive permission was not ticked. Tap Disconnect, sign in again and tick the Drive box.';
+            if (/missing-drive-permission|insufficient authentication scopes/i.test(m)) return 'The Google Drive permission box was left unchecked. Reconnect to Google and allow access to grant the permission.';
             if (/not implemented|not available|UNIMPLEMENTED/i.test(m)) return 'Google Drive backup is not in this version of the app.';
             if (/\b10\b|DEVELOPER_ERROR|12500|12501|unauthorized_client|invalid_client/i.test(m)) return 'Google sign-in is not set up for this app yet (check the OAuth client). ' + m.slice(0, 80);
             if (/accessNotConfigured|has not been used/i.test(m)) return 'Google Drive is not switched on for the project (enable the Drive API).';
@@ -3012,7 +3012,8 @@
                     try { localStorage.setItem('wv_drive_acct', r.email || 'connected'); if (r.photo) localStorage.setItem('wv_drive_photo', r.photo); if (r.name) localStorage.setItem('wv_drive_name', r.name); } catch (e) {}
                     renderDriveBox();
                 } else if (r && r.stage && r.stage !== 'started' && r.stage !== 'saved') {
-                    uiDialog('Google sign-in did not finish.\n\nDetails (send these to support):\nstage=' + r.stage + (r.err ? '\n' + r.err : ''), { ok: 'OK' });
+                    if (/missing-drive-permission/.test(r.err || '')) uiDialog('The Google Drive permission box was left unchecked.\n\nTap Sign in with Google again and allow access to grant the permission.', { ok: 'OK' });
+                    else uiDialog('Google sign-in did not finish. Please tap Sign in with Google and try again.', { ok: 'OK' });
                 }
             } catch (e) {}
         }
