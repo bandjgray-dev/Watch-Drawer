@@ -63,6 +63,15 @@ open(xdir + '/file_paths.xml', 'w').write('''<?xml version="1.0" encoding="utf-8
 # ---------- native plugins ----------
 app_id = json.load(open('capacitor.config.json'))['appId']
 jdir = 'android/app/src/main/java/' + app_id.replace('.', '/')
+
+# ---------- AndroidManifest.xml: let the sign-in page send the person back into the app ----------
+m = open(mpath).read()
+if 'android:host="oauth"' not in m:
+    flt = '        <intent-filter>\n            <action android:name="android.intent.action.VIEW" />\n            <category android:name="android.intent.category.DEFAULT" />\n            <category android:name="android.intent.category.BROWSABLE" />\n            <data android:scheme="' + app_id + '" android:host="oauth" />\n        </intent-filter>\n'
+    m, nf = re.subn(r'(\s*)</activity>', lambda mo: '\n' + flt + '    </activity>', m, count=1)
+    print('Added oauth return filter' if nf else 'WARNING: could not add oauth return filter')
+    open(mpath, 'w').write(m)
+
 os.makedirs(jdir, exist_ok=True)
 
 BACKUP = '''package __PKG__;
@@ -597,7 +606,7 @@ public class VaultDbPlugin extends Plugin {
 }
 '''
 
-DRIVE_CLIENT_ID = '434762016409-iv45j7caka1qrj7h26116lg0pq995bom.apps.googleusercontent.com'
+DRIVE_CLIENT_ID = '434762016409-74hevasmui82njj9e047h0ieim09hcr9.apps.googleusercontent.com'
 DRIVE_CLIENT_SECRET = os.environ.get('DRIVE_CLIENT_SECRET', '')
 if not DRIVE_CLIENT_SECRET:
     print('WARNING: DRIVE_CLIENT_SECRET is not set, Google Drive sign-in will not work in this build')
@@ -648,7 +657,6 @@ public class DriveBackupPlugin extends Plugin {
     private static final String PREFS = "wd_drive_auth";
     private String cachedToken = null;
     private long cachedExpiry = 0;
-    private volatile boolean busy = false;
 
     private android.content.SharedPreferences prefs() {
         return getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
@@ -741,200 +749,136 @@ public class DriveBackupPlugin extends Plugin {
         return android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
     }
 
-    private void reply(java.net.Socket s, int status, String html) {
+    private static final String REDIRECT = "https://bandjgray-dev.github.io/Watch-Drawer/oauth.html";
+    private PluginCall pendingCall = null;
+
+    @Override
+    public void load() {
         try {
-            byte[] body = html.getBytes("UTF-8");
-            String head = "HTTP/1.1 " + status + (status == 200 ? " OK" : " Not Found") + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n";
-            OutputStream os = s.getOutputStream();
-            os.write(head.getBytes("UTF-8"));
-            os.write(body);
-            os.flush();
+            handleIntent(getActivity().getIntent());
         } catch (Throwable t) {
-            // ignore
+            // nothing to pick up
         }
     }
 
-    private String pageHtml(String title, String msg, boolean button) {
-        String pkg = getContext().getPackageName();
-        String link = button ? "<p><a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" + pkg + ";end\" style=\"display:inline-block;padding:14px 28px;border-radius:999px;background:#4f46e5;color:#fff;text-decoration:none;font-size:18px\">Open Watch Drawer</a></p>" : "";
-        return "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Watch Drawer</title></head><body style=\"font-family:sans-serif;background:#0b0b10;color:#eee;text-align:center;padding:64px 24px\"><h2>" + title + "</h2><p style=\"font-size:17px;color:#bbb\">" + msg + "</p>" + link + "</body></html>";
+    @Override
+    protected void handleOnNewIntent(android.content.Intent intent) {
+        super.handleOnNewIntent(intent);
+        handleIntent(intent);
     }
 
-    private void handleConn(java.net.Socket s, String state, java.util.concurrent.LinkedBlockingQueue<String[]> results) {
+    private void handleIntent(android.content.Intent intent) {
         try {
-            s.setSoTimeout(10000);
-            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
-            String line = br.readLine();
-            if (line == null || !line.startsWith("GET ")) {
-                reply(s, 404, "");
-                return;
-            }
-            int q = line.indexOf('?');
-            int sp = line.lastIndexOf(" HTTP");
-            if (q < 0 || sp < q) {
-                reply(s, 404, "");
-                return;
-            }
-            String query = line.substring(q + 1, sp);
-            String gotCode = null;
-            String gotErr = null;
-            String gotState = null;
-            for (String part : query.split("&")) {
-                int eq = part.indexOf('=');
-                if (eq < 0) continue;
-                String k = part.substring(0, eq);
-                String v = java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8");
-                if (k.equals("code")) gotCode = v;
-                else if (k.equals("error")) gotErr = v;
-                else if (k.equals("state")) gotState = v;
-            }
-            if (gotState == null || !gotState.equals(state)) {
-                reply(s, 404, "");
-                return;
-            }
-            if (gotCode != null) {
-                reply(s, 200, pageHtml("Signed in", "Tap the button to go back to Watch Drawer.", true));
-                results.offer(new String[] { gotCode, null });
-            } else if (gotErr != null) {
-                reply(s, 200, pageHtml("Sign-in cancelled", "You can go back to Watch Drawer.", true));
-                results.offer(new String[] { null, gotErr });
-            } else {
-                reply(s, 404, "");
-            }
-        } catch (Throwable t) {
-            // an idle or broken connection must never stop the sign-in
-        } finally {
-            try {
-                s.close();
-            } catch (Throwable t) {
-                // ignore
-            }
-        }
-    }
-
-    private void interactive(PluginCall call) throws Exception {
-        if (busy) {
-            call.reject("Google sign-in is already open");
-            return;
-        }
-        busy = true;
-        mark("started", "");
-        java.net.ServerSocket ss = null;
-        try {
-            ss = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"));
-            ss.setSoTimeout(300000);
-            String redirect = "http://127.0.0.1:" + ss.getLocalPort();
-            String verifier = randomUrlSafe(48);
-            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes("US-ASCII"));
-            String challenge = android.util.Base64.encodeToString(h, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
-            String state = randomUrlSafe(16);
-            String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + enc(CLIENT_ID)
-                + "&redirect_uri=" + enc(redirect)
-                + "&response_type=code&scope=" + enc("openid email profile " + SCOPE)
-                + "&code_challenge=" + challenge + "&code_challenge_method=S256"
-                + "&state=" + state + "&access_type=offline&prompt=" + enc("consent select_account");
-            final android.content.Intent view = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
-            view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            getActivity().runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        getActivity().startActivity(view);
-                    } catch (Throwable t) {
-                        // reported below by the timeout
-                    }
-                }
-            });
-            final String fstate = state;
-            final java.net.ServerSocket fss = ss;
-            final java.util.concurrent.LinkedBlockingQueue<String[]> results = new java.util.concurrent.LinkedBlockingQueue<String[]>();
-            Thread acc = new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    while (!fss.isClosed()) {
-                        try {
-                            final java.net.Socket sock = fss.accept();
-                            new Thread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    handleConn(sock, fstate, results);
-                                }
-                            }).start();
-                        } catch (Throwable t) {
-                            break;
-                        }
-                    }
-                }
-            });
-            acc.setDaemon(true);
-            acc.start();
-            String[] res = results.poll(300, java.util.concurrent.TimeUnit.SECONDS);
-            if (res == null) {
-                mark("failed", "timed out waiting for Google");
-                call.reject("Cancelled (timed out)");
-                return;
-            }
-            String code = res[0];
-            String err = res[1];
+            if (intent == null) return;
+            android.net.Uri u = intent.getData();
+            if (u == null || !"oauth".equals(u.getHost())) return;
+            String scheme = u.getScheme();
+            if (scheme == null || !scheme.equals(getContext().getPackageName())) return;
+            final String code = u.getQueryParameter("code");
+            final String err = u.getQueryParameter("error");
+            String gotState = u.getQueryParameter("state");
+            android.content.SharedPreferences p = prefs();
+            String ps = p.getString("ps", "");
+            final String pv = p.getString("pv", "");
+            if (ps.length() == 0 || gotState == null || !gotState.equals(ps)) return;
+            p.edit().remove("ps").remove("pv").apply();
+            intent.setData(null);
+            final PluginCall call = pendingCall;
+            pendingCall = null;
             mark("got-code", "");
             if (code == null) {
                 mark("failed", "google said: " + err);
-                call.reject("Cancelled (" + err + ")");
+                if (call != null) call.reject("Cancelled (" + err + ")");
                 return;
             }
-            String body = "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET) + "&code=" + enc(code)
-                + "&code_verifier=" + enc(verifier) + "&redirect_uri=" + enc(redirect) + "&grant_type=authorization_code";
-            JSONObject tok = new JSONObject(postForm("https://oauth2.googleapis.com/token", body));
-            String at = tok.getString("access_token");
-            String rt = tok.optString("refresh_token", "");
-            mark("exchanged", "refresh token " + (rt.length() > 0 ? "yes" : "NO") + (CLIENT_SECRET.length() == 0 ? " (secret empty)" : ""));
-            String email = "";
-            String photo = "";
-            String name = "";
-            JSONObject u = getJson("https://www.googleapis.com/oauth2/v3/userinfo", at);
-            if (u != null) {
-                email = u.optString("email", "");
-                photo = u.optString("picture", "");
-                name = u.optString("name", "");
-            }
-            android.content.SharedPreferences.Editor ed = prefs().edit();
-            if (rt.length() > 0) ed.putString("rt", rt);
-            ed.putString("email", email).putString("photo", photo).putString("name", name).apply();
-            mark("saved", "");
-            cachedToken = at;
-            cachedExpiry = System.currentTimeMillis() + tok.optLong("expires_in", 3600) * 1000L;
-            JSObject ret = new JSObject();
-            ret.put("token", at);
-            ret.put("email", email);
-            ret.put("photo", photo);
-            ret.put("name", name);
-            call.resolve(ret);
-            getActivity().runOnUiThread(new Runnable() {
+            new Thread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        android.content.Intent back = new android.content.Intent(getContext(), getActivity().getClass());
-                        back.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                        getActivity().startActivity(back);
+                        String body = "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET) + "&code=" + enc(code)
+                            + "&code_verifier=" + enc(pv) + "&redirect_uri=" + enc(REDIRECT) + "&grant_type=authorization_code";
+                        JSONObject tok = new JSONObject(postForm("https://oauth2.googleapis.com/token", body));
+                        String at = tok.getString("access_token");
+                        String rt = tok.optString("refresh_token", "");
+                        mark("exchanged", "refresh token " + (rt.length() > 0 ? "yes" : "NO") + (CLIENT_SECRET.length() == 0 ? " (secret empty)" : ""));
+                        String email = "";
+                        String photo = "";
+                        String name = "";
+                        JSONObject info = getJson("https://www.googleapis.com/oauth2/v3/userinfo", at);
+                        if (info != null) {
+                            email = info.optString("email", "");
+                            photo = info.optString("picture", "");
+                            name = info.optString("name", "");
+                        }
+                        android.content.SharedPreferences.Editor ed = prefs().edit();
+                        if (rt.length() > 0) ed.putString("rt", rt);
+                        ed.putString("email", email).putString("photo", photo).putString("name", name).apply();
+                        cachedToken = at;
+                        cachedExpiry = System.currentTimeMillis() + tok.optLong("expires_in", 3600) * 1000L;
+                        mark("saved", "");
+                        if (call != null) {
+                            JSObject ret = new JSObject();
+                            ret.put("token", at);
+                            ret.put("email", email);
+                            ret.put("photo", photo);
+                            ret.put("name", name);
+                            call.resolve(ret);
+                        }
                     } catch (Throwable t) {
-                        // the page has an Open button
+                        mark("failed", String.valueOf(t.getMessage()));
+                        if (call != null) call.reject("Google sign-in failed: " + t.getMessage());
                     }
                 }
-            });
-        } catch (java.net.SocketTimeoutException e) {
-            mark("failed", "timed out");
-            call.reject("Cancelled (timed out)");
+            }).start();
         } catch (Throwable t) {
-            mark("failed", String.valueOf(t.getMessage()));
-            call.reject("Google sign-in failed: " + t.getMessage());
-        } finally {
-            busy = false;
-            try {
-                if (ss != null) ss.close();
-            } catch (Throwable t) {
-                // ignore
-            }
+            mark("failed", "intent: " + t.getMessage());
         }
+    }
+
+    private void interactive(final PluginCall call) throws Exception {
+        String verifier = randomUrlSafe(48);
+        byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes("US-ASCII"));
+        String challenge = android.util.Base64.encodeToString(h, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+        String state = randomUrlSafe(16);
+        prefs().edit().putString("pv", verifier).putString("ps", state).apply();
+        mark("started", "");
+        PluginCall old = pendingCall;
+        if (old != null) old.reject("Cancelled (replaced)");
+        pendingCall = call;
+        String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + enc(CLIENT_ID)
+            + "&redirect_uri=" + enc(REDIRECT)
+            + "&response_type=code&scope=" + enc("openid email profile " + SCOPE)
+            + "&code_challenge=" + challenge + "&code_challenge_method=S256"
+            + "&state=" + state + "&access_type=offline&prompt=" + enc("consent select_account");
+        final android.content.Intent view = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+        view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getActivity().runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    getActivity().startActivity(view);
+                } catch (Throwable t) {
+                    if (pendingCall == call) {
+                        pendingCall = null;
+                        call.reject("Could not open the browser: " + t.getMessage());
+                    }
+                }
+            }
+        });
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(300000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (pendingCall == call) {
+                    pendingCall = null;
+                    call.reject("Cancelled (timed out)");
+                }
+            }
+        }).start();
     }
 
     @PluginMethod

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Watch Drawer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b10; color: #f1f1f4; font-family: Roboto, Arial, sans-serif; }
+  .wrap { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 24px; box-sizing: border-box; }
+  .logo { width: 88px; height: 88px; border-radius: 22px; background: #05060a; display: flex; align-items: center; justify-content: center; margin-bottom: 28px; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 10px; }
+  p { font-size: 17px; line-height: 1.45; color: #aeb0bb; margin: 0 0 30px; max-width: 320px; }
+  a.btn { display: inline-block; padding: 16px 34px; border-radius: 999px; background: #4f46e5; color: #fff; text-decoration: none; font-size: 18px; font-weight: 500; }
+  .small { margin-top: 26px; font-size: 14px; color: #777a88; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">
+    <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="22" fill="none" stroke="#8fb0ff" stroke-width="4"/><path d="M27 15v13l9 6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <h1 id="title">Signed in</h1>
+  <p id="msg">Tap the button to go back to Watch Drawer.</p>
+  <a id="open" class="btn" href="#">Open Watch Drawer</a>
+  <div class="small">You can close this tab afterwards.</div>
+</div>
+<script>
+  (function () {
+    var PKG = 'com.bandjgray.watchdrawer';
+    var q = window.location.search || '';
+    var link = 'intent://oauth' + q + '#Intent;scheme=' + PKG + ';package=' + PKG + ';end';
+    var btn = document.getElementById('open');
+    btn.setAttribute('href', link);
+    var params = new URLSearchParams(q);
+    if (params.get('error')) {
+      document.getElementById('title').textContent = 'Sign-in cancelled';
+      document.getElementById('msg').textContent = 'No changes were made. Tap the button to go back to Watch Drawer.';
+    } else if (!params.get('code')) {
+      document.getElementById('title').textContent = 'Watch Drawer';
+      document.getElementById('msg').textContent = 'Open Watch Drawer and choose Sign in with Google to connect your Drive backup.';
+      btn.style.display = 'none';
+    } else {
+      setTimeout(function () { try { window.location.href = link; } catch (e) {} }, 600);
+    }
+  })();
+</script>
+</body>
+</html>
