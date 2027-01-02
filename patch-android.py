@@ -597,6 +597,11 @@ public class VaultDbPlugin extends Plugin {
 }
 '''
 
+DRIVE_CLIENT_ID = '434762016409-iv45j7caka1qrj7h26116lg0pq995bom.apps.googleusercontent.com'
+DRIVE_CLIENT_SECRET = os.environ.get('DRIVE_CLIENT_SECRET', '')
+if not DRIVE_CLIENT_SECRET:
+    print('WARNING: DRIVE_CLIENT_SECRET is not set, Google Drive sign-in will not work in this build')
+
 DRIVE = r'''package __PKG__;
 
 import android.app.Activity;
@@ -638,30 +643,40 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "DriveBackup")
 public class DriveBackupPlugin extends Plugin {
     private static final String SCOPE = "https://www.googleapis.com/auth/drive.appdata";
-    private ActivityResultLauncher<IntentSenderRequest> launcher;
-    private ActivityResultLauncher<android.content.Intent> legacyLauncher;
-    private String legacyWhy = "";
-    private PluginCall pending;
+    private static final String CLIENT_ID = "__DRIVE_CLIENT_ID__";
+    private static final String CLIENT_SECRET = "__DRIVE_CLIENT_SECRET__";
+    private static final String PREFS = "wd_drive_auth";
+    private String cachedToken = null;
+    private long cachedExpiry = 0;
+    private volatile boolean busy = false;
 
-    @Override
-    public void load() {
+    private android.content.SharedPreferences prefs() {
+        return getContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE);
+    }
+
+    private static String enc(String s) {
         try {
-            ComponentActivity act = (ComponentActivity) getActivity();
-            launcher = act.getActivityResultRegistry().register("wv_drive_auth", new ActivityResultContracts.StartIntentSenderForResult(), new ActivityResultCallback<ActivityResult>() {
-                @Override
-                public void onActivityResult(ActivityResult result) {
-                    onAuthResult(result);
-                }
-            });
-            legacyLauncher = act.getActivityResultRegistry().register("wv_drive_legacy", new ActivityResultContracts.StartActivityForResult(), new ActivityResultCallback<ActivityResult>() {
-                @Override
-                public void onActivityResult(ActivityResult result) {
-                    onLegacyResult(result);
-                }
-            });
-        } catch (Throwable t) {
-            launcher = null;
+            return URLEncoder.encode(s, "UTF-8");
+        } catch (Exception e) {
+            return s;
         }
+    }
+
+    private String postForm(String url, String body) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(30000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+        OutputStream os = c.getOutputStream();
+        os.write(body.getBytes("UTF-8"));
+        os.close();
+        int code = c.getResponseCode();
+        InputStream s = code >= 400 ? c.getErrorStream() : c.getInputStream();
+        String text = s == null ? "" : readAll(s);
+        if (code >= 400) throw new IOException("HTTP " + code + " " + text);
+        return text;
     }
 
     private JSONObject getJson(String url, String token) {
@@ -677,183 +692,245 @@ public class DriveBackupPlugin extends Plugin {
         }
     }
 
-    private void resolveAuth(final PluginCall call, final AuthorizationResult res) {
-        final String token = res.getAccessToken();
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                String email = "";
-                String photo = "";
-                String name = "";
-                try {
-                    GoogleSignInAccount a = res.toGoogleSignInAccount();
-                    if (a != null) {
-                        if (a.getEmail() != null) email = a.getEmail();
-                        if (a.getPhotoUrl() != null) photo = a.getPhotoUrl().toString();
-                        if (a.getDisplayName() != null) name = a.getDisplayName();
-                    }
-                } catch (Throwable t) {
-                    // optional
-                }
-                if (photo.length() == 0 || email.length() == 0) {
-                    // 1) Google's userinfo (needs the profile and email permission)
-                    JSONObject u = getJson("https://www.googleapis.com/oauth2/v3/userinfo", token);
-                    if (u != null) {
-                        if (email.length() == 0) email = u.optString("email", "");
-                        if (photo.length() == 0) photo = u.optString("picture", "");
-                        if (name.length() == 0) name = u.optString("name", "");
-                    }
-                }
-                if (photo.length() == 0 || email.length() == 0) {
-                    // 2) the Drive "about" call, which works with the Drive permission alone
-                    JSONObject d = getJson("https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress,photoLink)", token);
-                    JSONObject du = d == null ? null : d.optJSONObject("user");
-                    if (du != null) {
-                        if (email.length() == 0) email = du.optString("emailAddress", "");
-                        if (photo.length() == 0) photo = du.optString("photoLink", "");
-                        if (name.length() == 0) name = du.optString("displayName", "");
-                    }
-                }
-                JSObject ret = new JSObject();
-                ret.put("token", token);
-                ret.put("email", email);
-                ret.put("photo", photo);
-                ret.put("name", name);
-                call.resolve(ret);
-            }
-        }).start();
+    private String refreshAccess(String rt) throws Exception {
+        String body = "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET) + "&refresh_token=" + enc(rt) + "&grant_type=refresh_token";
+        JSONObject o = new JSONObject(postForm("https://oauth2.googleapis.com/token", body));
+        String at = o.getString("access_token");
+        cachedToken = at;
+        cachedExpiry = System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000L;
+        return at;
     }
 
-    // Diagnostic: the SHA-1 of the key this installed app is signed with (must match an Android OAuth client in Google Cloud)
-    private String appSha1() {
+    private void resolveStored(PluginCall call, String token) {
+        android.content.SharedPreferences p = prefs();
+        JSObject ret = new JSObject();
+        ret.put("token", token);
+        ret.put("email", p.getString("email", ""));
+        ret.put("photo", p.getString("photo", ""));
+        ret.put("name", p.getString("name", ""));
+        call.resolve(ret);
+    }
+
+    private static String randomUrlSafe(int bytes) {
+        byte[] b = new byte[bytes];
+        new java.security.SecureRandom().nextBytes(b);
+        return android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+    }
+
+    private void reply(java.net.Socket s, int status, String html) {
         try {
-            android.content.pm.PackageManager pm = getContext().getPackageManager();
-            String pkg = getContext().getPackageName();
-            android.content.pm.Signature[] sigs;
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
-                android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
-                sigs = pi.signingInfo.getApkContentsSigners();
-            } else {
-                android.content.pm.PackageInfo pi = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES);
-                sigs = pi.signatures;
-            }
-            byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest(sigs[0].toByteArray());
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < d.length; i++) {
-                if (i > 0) sb.append(':');
-                sb.append(String.format("%02X", d[i] & 0xff));
-            }
-            return pkg + " " + sb.toString();
+            byte[] body = html.getBytes("UTF-8");
+            String head = "HTTP/1.1 " + status + (status == 200 ? " OK" : " Not Found") + "\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + body.length + "\r\nConnection: close\r\n\r\n";
+            OutputStream os = s.getOutputStream();
+            os.write(head.getBytes("UTF-8"));
+            os.write(body);
+            os.flush();
         } catch (Throwable t) {
-            return "unknown";
+            // ignore
         }
     }
 
-    // Fallback: Google's older sign-in route. If the newer one is refused, this either works or reports a clear status code.
-    private boolean startLegacy(PluginCall call, String why) {
-        try {
-            if (legacyLauncher == null) return false;
-            legacyWhy = why;
-            com.google.android.gms.auth.api.signin.GoogleSignInOptions gso = new com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN).requestEmail().requestScopes(new Scope(SCOPE)).build();
-            com.google.android.gms.auth.api.signin.GoogleSignInClient c = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(getActivity(), gso);
-            pending = call;
-            legacyLauncher.launch(c.getSignInIntent());
-            return true;
-        } catch (Throwable t) {
-            pending = null;
-            return false;
-        }
+    private String pageHtml(String title, String msg, boolean button) {
+        String pkg = getContext().getPackageName();
+        String link = button ? "<p><a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" + pkg + ";end\" style=\"display:inline-block;padding:14px 28px;border-radius:999px;background:#4f46e5;color:#fff;text-decoration:none;font-size:18px\">Open Watch Drawer</a></p>" : "";
+        return "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Watch Drawer</title></head><body style=\"font-family:sans-serif;background:#0b0b10;color:#eee;text-align:center;padding:64px 24px\"><h2>" + title + "</h2><p style=\"font-size:17px;color:#bbb\">" + msg + "</p>" + link + "</body></html>";
     }
 
-    private void onLegacyResult(ActivityResult result) {
-        final PluginCall call = pending;
-        pending = null;
-        if (call == null) return;
+    private void interactive(PluginCall call) throws Exception {
+        if (busy) {
+            call.reject("Google sign-in is already open");
+            return;
+        }
+        busy = true;
+        java.net.ServerSocket ss = null;
         try {
-            com.google.android.gms.tasks.Task<GoogleSignInAccount> task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(result.getData());
-            final GoogleSignInAccount a = task.getResult(ApiException.class);
-            new Thread(new Runnable() {
+            ss = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"));
+            ss.setSoTimeout(300000);
+            String redirect = "http://127.0.0.1:" + ss.getLocalPort();
+            String verifier = randomUrlSafe(48);
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes("US-ASCII"));
+            String challenge = android.util.Base64.encodeToString(h, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+            String state = randomUrlSafe(16);
+            String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + enc(CLIENT_ID)
+                + "&redirect_uri=" + enc(redirect)
+                + "&response_type=code&scope=" + enc("openid email profile " + SCOPE)
+                + "&code_challenge=" + challenge + "&code_challenge_method=S256"
+                + "&state=" + state + "&access_type=offline&prompt=" + enc("consent select_account");
+            final android.content.Intent view = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        String token = com.google.android.gms.auth.GoogleAuthUtil.getToken(getContext(), a.getAccount(), "oauth2:" + SCOPE);
-                        JSObject ret = new JSObject();
-                        ret.put("token", token);
-                        ret.put("email", a.getEmail() == null ? "" : a.getEmail());
-                        ret.put("photo", a.getPhotoUrl() == null ? "" : a.getPhotoUrl().toString());
-                        ret.put("name", a.getDisplayName() == null ? "" : a.getDisplayName());
-                        call.resolve(ret);
+                        getActivity().startActivity(view);
                     } catch (Throwable t) {
-                        call.reject(legacyWhy + " legacy-token=" + t.getMessage());
+                        // reported below by the timeout
                     }
                 }
-            }).start();
-        } catch (ApiException e) {
-            call.reject(legacyWhy + " legacy=" + e.getStatusCode());
-        } catch (Throwable t) {
-            call.reject(legacyWhy + " legacy-err=" + t.getMessage());
-        }
-    }
-
-    private void onAuthResult(ActivityResult result) {
-        PluginCall call = pending;
-        pending = null;
-        if (call == null) return;
-        try {
-            if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
-                String why = "Cancelled (result " + result.getResultCode() + ") key=" + appSha1();
-                if (startLegacy(call, why)) return;
-                call.reject(why);
+            });
+            String code = null;
+            String err = null;
+            while (code == null && err == null) {
+                java.net.Socket s = ss.accept();
+                try {
+                    s.setSoTimeout(10000);
+                    java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
+                    String line = br.readLine();
+                    if (line == null || !line.startsWith("GET ")) {
+                        reply(s, 404, "");
+                        continue;
+                    }
+                    int q = line.indexOf('?');
+                    int sp = line.lastIndexOf(" HTTP");
+                    if (q < 0 || sp < q) {
+                        reply(s, 404, "");
+                        continue;
+                    }
+                    String query = line.substring(q + 1, sp);
+                    String gotCode = null;
+                    String gotErr = null;
+                    String gotState = null;
+                    for (String part : query.split("&")) {
+                        int eq = part.indexOf('=');
+                        if (eq < 0) continue;
+                        String k = part.substring(0, eq);
+                        String v = java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8");
+                        if (k.equals("code")) gotCode = v;
+                        else if (k.equals("error")) gotErr = v;
+                        else if (k.equals("state")) gotState = v;
+                    }
+                    if (gotState == null || !gotState.equals(state)) {
+                        reply(s, 404, "");
+                        continue;
+                    }
+                    if (gotCode != null) {
+                        code = gotCode;
+                        reply(s, 200, pageHtml("Signed in", "Tap the button to go back to Watch Drawer.", true));
+                    } else if (gotErr != null) {
+                        err = gotErr;
+                        reply(s, 200, pageHtml("Sign-in cancelled", "You can go back to Watch Drawer.", true));
+                    } else {
+                        reply(s, 404, "");
+                    }
+                } finally {
+                    try {
+                        s.close();
+                    } catch (Throwable t) {
+                        // ignore
+                    }
+                }
+            }
+            if (code == null) {
+                call.reject("Cancelled (" + err + ")");
                 return;
             }
-            AuthorizationResult res = Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData());
-            if (res.getAccessToken() == null) call.reject("Google did not return an access token");
-            else resolveAuth(call, res);
-        } catch (ApiException e) {
-            call.reject("Google sign-in failed: " + e.getMessage());
+            String body = "client_id=" + enc(CLIENT_ID) + "&client_secret=" + enc(CLIENT_SECRET) + "&code=" + enc(code)
+                + "&code_verifier=" + enc(verifier) + "&redirect_uri=" + enc(redirect) + "&grant_type=authorization_code";
+            JSONObject tok = new JSONObject(postForm("https://oauth2.googleapis.com/token", body));
+            String at = tok.getString("access_token");
+            String rt = tok.optString("refresh_token", "");
+            String email = "";
+            String photo = "";
+            String name = "";
+            JSONObject u = getJson("https://www.googleapis.com/oauth2/v3/userinfo", at);
+            if (u != null) {
+                email = u.optString("email", "");
+                photo = u.optString("picture", "");
+                name = u.optString("name", "");
+            }
+            android.content.SharedPreferences.Editor ed = prefs().edit();
+            if (rt.length() > 0) ed.putString("rt", rt);
+            ed.putString("email", email).putString("photo", photo).putString("name", name).apply();
+            cachedToken = at;
+            cachedExpiry = System.currentTimeMillis() + tok.optLong("expires_in", 3600) * 1000L;
+            JSObject ret = new JSObject();
+            ret.put("token", at);
+            ret.put("email", email);
+            ret.put("photo", photo);
+            ret.put("name", name);
+            call.resolve(ret);
+            getActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        android.content.Intent back = new android.content.Intent(getContext(), getActivity().getClass());
+                        back.addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        getActivity().startActivity(back);
+                    } catch (Throwable t) {
+                        // the page has an Open button
+                    }
+                }
+            });
+        } catch (java.net.SocketTimeoutException e) {
+            call.reject("Cancelled (timed out)");
         } catch (Throwable t) {
             call.reject("Google sign-in failed: " + t.getMessage());
+        } finally {
+            busy = false;
+            try {
+                if (ss != null) ss.close();
+            } catch (Throwable t) {
+                // ignore
+            }
         }
     }
 
     @PluginMethod
     public void authorize(final PluginCall call) {
         final boolean silent = Boolean.TRUE.equals(call.getBoolean("silent", false));
-        try {
-            AuthorizationRequest req = AuthorizationRequest.builder().setRequestedScopes(Arrays.asList(new Scope(SCOPE), new Scope(Scopes.EMAIL), new Scope(Scopes.PROFILE))).build();
-            Identity.getAuthorizationClient(getActivity()).authorize(req)
-                .addOnSuccessListener(new OnSuccessListener<AuthorizationResult>() {
-                    @Override
-                    public void onSuccess(AuthorizationResult res) {
-                        if (res.hasResolution()) {
-                            if (silent || launcher == null) {
-                                call.reject("needs-consent");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String rt = prefs().getString("rt", "");
+                    if (rt.length() > 0) {
+                        if (cachedToken != null && System.currentTimeMillis() < cachedExpiry - 60000) {
+                            resolveStored(call, cachedToken);
+                            return;
+                        }
+                        try {
+                            resolveStored(call, refreshAccess(rt));
+                            return;
+                        } catch (IOException e) {
+                            String m = String.valueOf(e.getMessage());
+                            if (m.contains("invalid_grant")) {
+                                prefs().edit().remove("rt").apply();
+                                cachedToken = null;
+                            } else {
+                                call.reject("Could not reach Google: " + m);
                                 return;
                             }
-                            try {
-                                pending = call;
-                                PendingIntent pi = res.getPendingIntent();
-                                launcher.launch(new IntentSenderRequest.Builder(pi).build());
-                            } catch (Throwable t) {
-                                pending = null;
-                                call.reject("Could not open Google sign-in: " + t.getMessage());
-                            }
-                        } else if (res.getAccessToken() == null) {
-                            call.reject("Google did not return an access token");
-                        } else {
-                            resolveAuth(call, res);
                         }
                     }
-                })
-                .addOnFailureListener(new OnFailureListener() {
-                    @Override
-                    public void onFailure(Exception e) {
-                        call.reject("Google sign-in failed: " + e.getMessage());
+                    if (silent) {
+                        call.reject("needs-consent");
+                        return;
                     }
-                });
-        } catch (Throwable t) {
-            call.reject("Google sign-in failed: " + t.getMessage());
-        }
+                    interactive(call);
+                } catch (Throwable t) {
+                    call.reject("Google sign-in failed: " + t.getMessage());
+                }
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void signOut(final PluginCall call) {
+        final String rt = prefs().getString("rt", "");
+        prefs().edit().clear().apply();
+        cachedToken = null;
+        cachedExpiry = 0;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (rt.length() > 0) postForm("https://oauth2.googleapis.com/revoke", "token=" + enc(rt));
+                } catch (Throwable t) {
+                    // best effort
+                }
+            }
+        }).start();
+        call.resolve();
     }
 
     private static String readAll(InputStream in) throws IOException {
@@ -1072,5 +1149,5 @@ public class MainActivity extends BridgeActivity {
 '''
 
 for name, src in (('BackupFilePlugin', BACKUP), ('AppUpdatePlugin', UPDATE), ('HapticPlugin', HAPTIC), ('VaultDbPlugin', VAULT), ('DriveBackupPlugin', DRIVE), ('MainActivity', MAIN)):
-    open(jdir + '/' + name + '.java', 'w').write(src.replace('__PKG__', app_id))
+    open(jdir + '/' + name + '.java', 'w').write(src.replace('__PKG__', app_id).replace('__DRIVE_CLIENT_ID__', DRIVE_CLIENT_ID).replace('__DRIVE_CLIENT_SECRET__', DRIVE_CLIENT_SECRET))
 print('Added native plugins in', jdir)

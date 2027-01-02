@@ -2951,7 +2951,7 @@
             if (/cancel/i.test(m)) return 'Cancelled.';
             if (/needs-consent/i.test(m)) return 'Please connect to Google again.';
             if (/not implemented|not available|UNIMPLEMENTED/i.test(m)) return 'Google Drive backup is not in this version of the app.';
-            if (/\b10\b|DEVELOPER_ERROR|12500|12501|unauthorized_client|invalid_client/i.test(m)) return 'Google sign-in is not set up for this app yet (check the Android OAuth client). ' + m.slice(0, 80);
+            if (/\b10\b|DEVELOPER_ERROR|12500|12501|unauthorized_client|invalid_client/i.test(m)) return 'Google sign-in is not set up for this app yet (check the OAuth client). ' + m.slice(0, 80);
             if (/403|accessNotConfigured|has not been used/i.test(m)) return 'Google Drive is not switched on for the project (enable the Drive API). ' + m.slice(0, 80);
             return m ? m.slice(0, 160) : 'Something went wrong.';
         }
@@ -3008,14 +3008,14 @@
             } catch (e) {
                 hideBusy(); console.error(e);
                 var em = String((e && e.message) || e || '');
-                if (/key=/.test(em)) uiDialog('Google sign-in was cancelled.\n\nDetails (send these to support):\n' + em, { ok: 'OK' });
-                else toast(driveErr(e));
+                toast(driveErr(e));
             }
             renderDriveBox();
         }
         async function uiDriveDisconnectNote() { return uiConfirm('Disconnect from Google Drive on this phone? Your backup stays in your Drive. To remove the app\'s access completely, use your Google Account settings.', 'Disconnect'); }
         async function driveDisconnect() {
             if (!(await uiDriveDisconnectNote())) return;
+            try { var dpx = drivePlugin(); if (dpx && dpx.signOut) await dpx.signOut(); } catch (e) {}
             try { localStorage.removeItem('wv_drive_acct'); localStorage.removeItem('wv_drive_auto'); localStorage.removeItem('wv_drive_last'); localStorage.removeItem('wv_drive_photo'); localStorage.removeItem('wv_drive_name'); } catch (e) {}
             renderDriveBox();
         }
