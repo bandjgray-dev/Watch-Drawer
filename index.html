@@ -2952,7 +2952,11 @@
             if (/needs-consent/i.test(m)) return 'Please connect to Google again.';
             if (/not implemented|not available|UNIMPLEMENTED/i.test(m)) return 'Google Drive backup is not in this version of the app.';
             if (/\b10\b|DEVELOPER_ERROR|12500|12501|unauthorized_client|invalid_client/i.test(m)) return 'Google sign-in is not set up for this app yet (check the OAuth client). ' + m.slice(0, 80);
-            if (/403|accessNotConfigured|has not been used/i.test(m)) return 'Google Drive is not switched on for the project (enable the Drive API). ' + m.slice(0, 80);
+            if (/accessNotConfigured|has not been used/i.test(m)) return 'Google Drive is not switched on for the project (enable the Drive API).';
+            if (/403/.test(m)) {
+                var rs = (m.match(/"reason"\s*:\s*"([^"]+)"/) || [])[1] || '', ms = (m.match(/"message"\s*:\s*"([^"]+)"/) || [])[1] || '';
+                return 'Google Drive refused (403' + (rs ? ', ' + rs : '') + '). ' + (ms || m.slice(0, 120));
+            }
             return m ? m.slice(0, 160) : 'Something went wrong.';
         }
         function renderDriveBox() {
@@ -3056,6 +3060,7 @@
                 return true;
             } catch (e) {
                 console.error(e);
+                window.__driveLastErr = driveErr(e);
                 if (!auto) { hideBusy(); toast(driveErr(e)); }
                 return false;
             }
@@ -3112,7 +3117,7 @@
                 if (!dl || Date.now() - dl >= 7 * 86400000) {
                     var ok = await driveBackupNow(true);
                     if (ok) toast('Weekly backup saved to Google Drive');
-                    else toast('Google Drive backup needs you to sign in again', 'Open', function() { openSettings && openSettings(); });
+                    else toast(/connect to Google again|cancel/i.test(window.__driveLastErr || '') || !window.__driveLastErr ? 'Google Drive backup needs you to sign in again' : ('Weekly Drive backup failed. ' + window.__driveLastErr), 'Open', function() { openSettings && openSettings(); });
                 }
             }
         }
