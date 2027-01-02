@@ -800,6 +800,11 @@ public class DriveBackupPlugin extends Plugin {
                         JSONObject tok = new JSONObject(postForm("https://oauth2.googleapis.com/token", body));
                         String at = tok.getString("access_token");
                         String rt = tok.optString("refresh_token", "");
+                        if (tok.optString("scope", "").indexOf("drive.appdata") < 0) {
+                            mark("failed", "missing-drive-permission");
+                            if (call != null) call.reject("missing-drive-permission");
+                            return;
+                        }
                         mark("exchanged", "refresh token " + (rt.length() > 0 ? "yes" : "NO") + (CLIENT_SECRET.length() == 0 ? " (secret empty)" : ""));
                         String email = "";
                         String photo = "";

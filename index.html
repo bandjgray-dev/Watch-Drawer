@@ -2950,6 +2950,7 @@
             var m = String((e && e.message) || e || '');
             if (/cancel/i.test(m)) return 'Cancelled.';
             if (/needs-consent/i.test(m)) return 'Please connect to Google again.';
+            if (/missing-drive-permission|insufficient authentication scopes/i.test(m)) return 'The Google Drive permission was not ticked. Tap Disconnect, sign in again and tick the Drive box.';
             if (/not implemented|not available|UNIMPLEMENTED/i.test(m)) return 'Google Drive backup is not in this version of the app.';
             if (/\b10\b|DEVELOPER_ERROR|12500|12501|unauthorized_client|invalid_client/i.test(m)) return 'Google sign-in is not set up for this app yet (check the OAuth client). ' + m.slice(0, 80);
             if (/accessNotConfigured|has not been used/i.test(m)) return 'Google Drive is not switched on for the project (enable the Drive API).';
