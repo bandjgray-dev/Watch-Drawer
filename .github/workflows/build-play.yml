@@ -12,6 +12,7 @@ jobs:
     env:
       KS_PASS: ${{ secrets.UPLOAD_KS_PASS }}
       KEY_ALIAS: upload
+      DRIVE_CLIENT_SECRET: ${{ secrets.DRIVE_CLIENT_SECRET }}
       KEYSTORE_PATH: ${{ github.workspace }}/upload.p12
     steps:
       - uses: actions/checkout@v4
