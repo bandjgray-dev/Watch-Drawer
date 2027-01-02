@@ -34,6 +34,9 @@ if not (n1 and n2 and n3):
 if 'play-services-auth' not in s:
     s, nd = re.subn(r'dependencies\s*\{', "dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'", s, count=1)
     print('Added play-services-auth' if nd else 'WARNING: could not add play-services-auth to build.gradle')
+if 'billing:' not in s:
+    s, nb = re.subn(r'dependencies\s*\{', "dependencies {\n    implementation 'com.android.billingclient:billing:7.1.1'", s, count=1)
+    print('Added play billing' if nb else 'WARNING: could not add billing library to build.gradle')
 open(path, 'w').write(s)
 print('Patched build.gradle, versionCode', run)
 
@@ -1141,6 +1144,139 @@ public class DriveBackupPlugin extends Plugin {
 }
 '''
 
+
+BILLING = '''package __PKG__;
+
+import android.app.Activity;
+import com.android.billingclient.api.AcknowledgePurchaseParams;
+import com.android.billingclient.api.BillingClient;
+import com.android.billingclient.api.BillingClientStateListener;
+import com.android.billingclient.api.BillingFlowParams;
+import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.PendingPurchasesParams;
+import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
+import com.android.billingclient.api.PurchasesUpdatedListener;
+import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.ArrayList;
+import java.util.List;
+
+@CapacitorPlugin(name = "ProBilling")
+public class ProBillingPlugin extends Plugin implements PurchasesUpdatedListener {
+    private static final String PRODUCT = "pro_unlock";
+    private BillingClient client;
+    private PluginCall buyCall;
+
+    private interface Ready { void run(BillingClient c); }
+
+    private void withClient(final PluginCall call, final Ready ready) {
+        if (client != null && client.isReady()) { ready.run(client); return; }
+        client = BillingClient.newBuilder(getContext().getApplicationContext())
+            .setListener(this)
+            .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+            .build();
+        client.startConnection(new BillingClientStateListener() {
+            @Override public void onBillingSetupFinished(BillingResult r) {
+                if (r.getResponseCode() == BillingClient.BillingResponseCode.OK) ready.run(client);
+                else call.reject("billing-unavailable: " + r.getDebugMessage());
+            }
+            @Override public void onBillingServiceDisconnected() { }
+        });
+    }
+
+    private boolean isPro(Purchase p) {
+        return p.getProducts().contains(PRODUCT) && p.getPurchaseState() == Purchase.PurchaseState.PURCHASED;
+    }
+
+    private void ack(Purchase p) {
+        if (p.isAcknowledged() || client == null) return;
+        client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.getPurchaseToken()).build(), new com.android.billingclient.api.AcknowledgePurchaseResponseListener() {
+            @Override public void onAcknowledgePurchaseResponse(BillingResult r) { }
+        });
+    }
+
+    @PluginMethod
+    public void status(final PluginCall call) {
+        withClient(call, new Ready() { public void run(final BillingClient c) {
+            c.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(), new com.android.billingclient.api.PurchasesResponseListener() {
+                @Override public void onQueryPurchasesResponse(BillingResult r, List<Purchase> list) {
+                    if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) { call.reject("billing-query-failed: " + r.getDebugMessage()); return; }
+                    boolean owned = false;
+                    for (Purchase p : list) { if (isPro(p)) { owned = true; ack(p); } }
+                    JSObject o = new JSObject();
+                    o.put("owned", owned ? "1" : "0");
+                    call.resolve(o);
+                }
+            });
+        }});
+    }
+
+    private void details(final PluginCall call, final boolean launch) {
+        withClient(call, new Ready() { public void run(final BillingClient c) {
+            List<QueryProductDetailsParams.Product> pl = new ArrayList<>();
+            pl.add(QueryProductDetailsParams.Product.newBuilder().setProductId(PRODUCT).setProductType(BillingClient.ProductType.INAPP).build());
+            c.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(pl).build(), new com.android.billingclient.api.ProductDetailsResponseListener() {
+                @Override public void onProductDetailsResponse(BillingResult r, List<ProductDetails> list) {
+                    if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null || list.isEmpty()) { call.reject("product-not-found"); return; }
+                    final ProductDetails pd = list.get(0);
+                    ProductDetails.OneTimePurchaseOfferDetails od = pd.getOneTimePurchaseOfferDetails();
+                    String price = od != null ? od.getFormattedPrice() : "";
+                    if (!launch) { JSObject o = new JSObject(); o.put("price", price); call.resolve(o); return; }
+                    final Activity act = getActivity();
+                    if (act == null) { call.reject("no-activity"); return; }
+                    buyCall = call;
+                    act.runOnUiThread(new Runnable() { public void run() {
+                        List<BillingFlowParams.ProductDetailsParams> fl = new ArrayList<>();
+                        fl.add(BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(pd).build());
+                        BillingResult lr = c.launchBillingFlow(act, BillingFlowParams.newBuilder().setProductDetailsParamsList(fl).build());
+                        if (lr.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                            PluginCall bc = buyCall; buyCall = null;
+                            if (bc != null) bc.reject("billing-launch-failed: " + lr.getDebugMessage());
+                        }
+                    }});
+                }
+            });
+        }});
+    }
+
+    @PluginMethod
+    public void info(PluginCall call) { details(call, false); }
+
+    @PluginMethod
+    public void buy(PluginCall call) { details(call, true); }
+
+    @Override
+    public void onPurchasesUpdated(BillingResult r, List<Purchase> purchases) {
+        PluginCall bc = buyCall; buyCall = null;
+        int code = r.getResponseCode();
+        if (code == BillingClient.BillingResponseCode.OK && purchases != null) {
+            boolean owned = false, pending = false;
+            for (Purchase p : purchases) {
+                if (isPro(p)) { owned = true; ack(p); }
+                else if (p.getProducts().contains(PRODUCT) && p.getPurchaseState() == Purchase.PurchaseState.PENDING) pending = true;
+            }
+            if (bc != null) {
+                if (owned) { JSObject o = new JSObject(); o.put("owned", "1"); bc.resolve(o); }
+                else if (pending) bc.reject("pending");
+                else bc.reject("not-completed");
+            }
+        } else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+            if (bc != null) { JSObject o = new JSObject(); o.put("owned", "1"); bc.resolve(o); }
+        } else if (code == BillingClient.BillingResponseCode.USER_CANCELED) {
+            if (bc != null) bc.reject("cancelled");
+        } else {
+            if (bc != null) bc.reject("billing-error: " + r.getDebugMessage());
+        }
+    }
+}
+'''
+
 MAIN = '''package __PKG__;
 
 import android.os.Bundle;
@@ -1154,11 +1290,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HapticPlugin.class);
         registerPlugin(VaultDbPlugin.class);
         registerPlugin(DriveBackupPlugin.class);
+        registerPlugin(ProBillingPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
 '''
 
-for name, src in (('BackupFilePlugin', BACKUP), ('AppUpdatePlugin', UPDATE), ('HapticPlugin', HAPTIC), ('VaultDbPlugin', VAULT), ('DriveBackupPlugin', DRIVE), ('MainActivity', MAIN)):
+for name, src in (('BackupFilePlugin', BACKUP), ('AppUpdatePlugin', UPDATE), ('HapticPlugin', HAPTIC), ('VaultDbPlugin', VAULT), ('DriveBackupPlugin', DRIVE), ('ProBillingPlugin', BILLING), ('MainActivity', MAIN)):
     open(jdir + '/' + name + '.java', 'w').write(src.replace('__PKG__', app_id).replace('__DRIVE_CLIENT_ID__', DRIVE_CLIENT_ID).replace('__DRIVE_CLIENT_SECRET__', DRIVE_CLIENT_SECRET))
 print('Added native plugins in', jdir)

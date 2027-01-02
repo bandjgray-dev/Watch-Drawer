@@ -341,7 +341,7 @@
 
                 <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Warranty &amp; documents <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400">&#9662;</span></summary>
                 <div class="px-4 pb-4 space-y-3">
-                <div id="warrantyLock" class="hidden text-center py-3"><div class="text-sm text-slate-400 mb-3">Keep warranty dates and photos of your papers, receipts and warranty cards with each watch.</div><button type="button" onclick="openProModal('Warranty info and documents')" class="h-11 px-6 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button></div>
+                <div id="warrantyLock" class="hidden text-center py-3"><div class="text-sm text-slate-400 mb-3">Keep warranty dates and photos of your papers, receipts and warranty cards with each watch.</div><button type="button" onclick="openProModal('Warranty info and documents')" class="h-11 px-6 rounded-full bg-indigo-600 font-medium text-[15px]"><span class="unlockLbl">Unlock Pro (test)</span></button></div>
                 <div id="warrantyFields" class="space-y-3">
                 <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Warranty provider</label><input type="text" id="warrantyProvider" placeholder="Rolex, retailer, extended plan..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
                 <div class="grid grid-cols-2 gap-3">
@@ -357,7 +357,7 @@
 
                 <details class="sec bg-slate-950/50 border border-slate-800 rounded-2xl"><summary class="flex justify-between items-center px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-200"><span>Location <span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span></span><span class="chev text-slate-400">&#9662;</span></summary>
                 <div class="px-4 pb-4 space-y-3">
-                <div id="locLock" class="hidden text-center py-3"><div class="text-sm text-slate-400 mb-3">Track where each watch is: at home, in the safe, travelling, at the service centre or loaned out.</div><button type="button" onclick="openProModal('Location tracker')" class="h-11 px-6 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button></div>
+                <div id="locLock" class="hidden text-center py-3"><div class="text-sm text-slate-400 mb-3">Track where each watch is: at home, in the safe, travelling, at the service centre or loaned out.</div><button type="button" onclick="openProModal('Location tracker')" class="h-11 px-6 rounded-full bg-indigo-600 font-medium text-[15px]"><span class="unlockLbl">Unlock Pro (test)</span></button></div>
                 <div id="locFields" class="space-y-3">
                 <div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Where is it?</label><select id="locSel" onchange="locSelChange()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"><option value="">Not set</option><option value="At home">At home</option><option value="Safe / vault">Safe / vault</option><option value="Travelling">Travelling</option><option value="At service centre">At service centre</option><option value="Loaned out">Loaned out</option><option value="On consignment">On consignment</option><option value="__other">Other...</option></select></div>
                 <div id="locOtherWrap" class="hidden"><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Other location</label><input type="text" id="locOther" maxlength="40" placeholder="Hotel safe, work desk..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-white"></div>
@@ -595,7 +595,7 @@
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Free and Pro</div>
             <div id="welcomeTable" class="bg-slate-900 border border-slate-800 rounded-2xl px-4 mb-5"></div>
             <button type="button" onclick="finishWelcome(false)" class="w-full h-12 rounded-full bg-indigo-600 font-medium text-[15px] mb-2 active:scale-95 transition-all">Start with Free</button>
-            <button type="button" onclick="finishWelcome(true)" class="w-full h-12 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Try Pro (test)</button>
+            <button type="button" onclick="finishWelcome(true)" id="welcomeProBtn" class="w-full h-12 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Try Pro (test)</button>
             <div class="text-xs text-slate-400 text-center mt-3">You can upgrade any time from Settings. Nothing you add is ever locked.</div>
         </div>
     </div>
@@ -606,8 +606,10 @@
             <div id="proWhy" class="text-lg font-semibold text-white mt-2"></div>
             <div class="text-sm text-slate-400 mb-2">Pro includes:</div>
             <ul id="proList" class="text-[15px] text-slate-100 mb-3" style="list-style:none;padding:0;margin:0 0 12px"></ul>
-            <div class="text-xs text-slate-400 mb-3">Test build: tapping Unlock switches Pro on for this phone. No payment is taken.</div>
-            <button type="button" onclick="proBuyTest()" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] mb-2">Unlock Pro (test)</button>
+            <div id="proTestNote" class="text-xs text-slate-400 mb-3">Test build: tapping Unlock switches Pro on for this phone. No payment is taken.</div>
+            <div id="proBuyNote" class="hidden text-xs text-slate-400 mb-3">One payment, yours for good. No subscription. Paid through Google Play.</div>
+            <button type="button" id="proBuyBtn" onclick="proBuyTest()" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] mb-2">Unlock Pro (test)</button>
+            <button type="button" id="proRestoreBtn" onclick="closeProModal(); proCheckPlay(false)" class="hidden w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] mb-2">Restore purchase</button>
             <button type="button" onclick="closeProModal()" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px]">Not now</button>
         </div>
     </div>
@@ -2214,7 +2216,7 @@
             if (!box) return;
             var ctl = document.getElementById('wearStatsCtl');
             if (ctl) ctl.style.display = isPro() ? '' : 'none';
-            if (!isPro()) { sub.textContent = ''; box.innerHTML = '<div class="text-sm text-slate-400 mb-3">See which watches you wear most, as bars or a donut chart.</div><button type="button" onclick="openProModal(\'Wear statistics\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px]">Unlock Pro (test)</button>'; return; }
+            if (!isPro()) { sub.textContent = ''; box.innerHTML = '<div class="text-sm text-slate-400 mb-3">See which watches you wear most, as bars or a donut chart.</div><button type="button" onclick="openProModal(\'Wear statistics\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px]">' + unlockLabel() + '</button>'; return; }
             Array.prototype.forEach.call(document.querySelectorAll('[data-wr]'), function(b) { b.classList.toggle('on', b.dataset.wr === wearRange); });
             Array.prototype.forEach.call(document.querySelectorAll('[data-wv]'), function(b) { b.classList.toggle('on', b.dataset.wv === wearView); });
             var cutoff = '';
@@ -2523,18 +2525,19 @@
             if (name) profiles[0].name = name;
             try { localStorage.setItem('wv_welcomed', '1'); } catch (e) {}
             document.getElementById('welcomeModal').classList.add('hidden');
-            if (pro) setPro(true);
+            if (pro && IS_NATIVE) { await proBuyNative(); }
+            else if (pro) setPro(true);
             renderProfilesCard();
             await saveVaultData();
             render();
         }
 
-        function setPro(on) {
+        function setPro(on, real) {
             try { localStorage.setItem('wv_pro', on ? '1' : '0'); } catch (e) {}
             if (!on && activeProfile !== profiles[0].id) switchProfile(profiles[0].id);
             renderProfilesCard();
             applyAccent(); renderSettingsToggles(); renderProCard(); renderWearStats(); renderWarrantyLock(); render();
-            toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
+            if (!real && !IS_NATIVE) toast(on ? 'Pro unlocked (test)' : 'Switched back to Free (test)');
         }
         function proGate(feature) { if (isPro()) return true; openProModal(feature); return false; }
         function protag() { return '<span class="tag" style="padding:1px 8px;font-size:10px;margin-left:6px">PRO</span>'; }
@@ -2542,6 +2545,10 @@
         function openProModal(feature) {
             document.getElementById('proWhy').textContent = feature ? feature + ' is part of Watch Drawer Pro.' : 'Unlock everything in Watch Drawer Pro.';
             document.getElementById('proList').innerHTML = PRO_LIST.map(function(t) { return '<li style="display:flex;gap:10px;align-items:flex-start;padding:5px 0"><span style="color:var(--acc-t);flex:none">&#10003;</span><span>' + esc(t) + '</span></li>'; }).join('');
+            document.getElementById('proTestNote').classList.toggle('hidden', IS_NATIVE);
+            document.getElementById('proBuyNote').classList.toggle('hidden', !IS_NATIVE);
+            document.getElementById('proRestoreBtn').classList.toggle('hidden', !IS_NATIVE);
+            document.getElementById('proBuyBtn').textContent = unlockLabel();
             pushModalState();
             var m = document.getElementById('proModal'); m.classList.remove('hidden'); m.classList.add('flex');
         }
@@ -2549,20 +2556,63 @@
             var m = document.getElementById('proModal'); m.classList.add('hidden'); m.classList.remove('flex');
             schedulePopModalState();
         }
-        function proBuyTest() { closeProModal(); setTimeout(function() { setPro(true); }, 50); }
+        // ----- Google Play purchase (native app). The web/test version keeps the pretend unlock. -----
+        var proPrice = '';
+        function billingPlugin() { try { return window.Capacitor.registerPlugin('ProBilling'); } catch (e) { return NP('ProBilling'); } }
+        function unlockLabel() { return IS_NATIVE ? ('Unlock Pro' + (proPrice ? ' \u00b7 ' + proPrice : '')) : 'Unlock Pro (test)'; }
+        function refreshUnlockLabels() { Array.prototype.forEach.call(document.querySelectorAll('.unlockLbl'), function(x) { x.textContent = unlockLabel(); }); var b = document.getElementById('proBuyBtn'); if (b) b.textContent = unlockLabel(); var w = document.getElementById('welcomeProBtn'); if (w) w.textContent = IS_NATIVE ? unlockLabel() : 'Try Pro (test)'; renderProCard(); }
+        async function proLoadInfo() {
+            if (!IS_NATIVE) return;
+            try { var r = await billingPlugin().info(); if (r && r.price) { proPrice = r.price; refreshUnlockLabels(); } } catch (e) { console.error(e); }
+        }
+        // Asks Google Play whether this account owns Pro; quiet unless silent is false. Keeps the last known answer if Play can't be reached.
+        async function proCheckPlay(silent) {
+            if (!IS_NATIVE) return false;
+            try {
+                var r = await billingPlugin().status();
+                var owned = !!(r && r.owned === '1');
+                if (owned !== isPro()) { setPro(owned, true); }
+                if (!silent) toast(owned ? 'Pro restored. Thank you!' : 'No Pro purchase found on this Google account.');
+                return owned;
+            } catch (e) { console.error(e); if (!silent) toast('Could not reach Google Play. Check your connection and try again.'); return isPro(); }
+        }
+        async function proBuyNative() {
+            try {
+                showBusy('Opening Google Play...');
+                var r = await billingPlugin().buy();
+                hideBusy();
+                if (r && r.owned === '1') { setPro(true, true); toast('Pro unlocked. Thank you for supporting Watch Drawer!'); return true; }
+            } catch (e) {
+                hideBusy(); console.error(e);
+                var m = String((e && e.message) || e || '');
+                if (/cancel/i.test(m)) return false;
+                if (/pending/i.test(m)) toast('Your purchase is pending. Pro turns on when Google Play confirms the payment.');
+                else if (/product-not-found/i.test(m)) toast('Pro is not available to buy yet. Please try again later.');
+                else toast('The purchase did not go through. You have not been charged.');
+            }
+            return false;
+        }
+        function proBuyTest() {
+            closeProModal();
+            if (IS_NATIVE) { setTimeout(proBuyNative, 50); return; }
+            setTimeout(function() { setPro(true); }, 50);
+        }
+        document.addEventListener('DOMContentLoaded', function() { setTimeout(function() { refreshUnlockLabels(); proLoadInfo(); proCheckPlay(true); }, 2000); });
+        document.addEventListener('visibilitychange', function() { if (!document.hidden && IS_NATIVE) setTimeout(function() { proCheckPlay(true); }, 1500); });
         function renderProCard() {
             var el = document.getElementById('proCard');
             if (!el) return;
             var n = watches.length;
             var sm = document.getElementById('proSum'); if (sm) sm.textContent = isPro() ? 'Pro' : 'Free';
             if (isPro()) {
-                el.innerHTML = '<span class="tag">Pro</span><div class="text-xl font-semibold text-white mt-2">Pro is active</div><div class="text-sm text-slate-400 mb-3">' + n + ' watch' + (n === 1 ? '' : 'es') + ' &middot; unlimited. This is the test build, so no payment was taken.</div>' +
-                    '<button type="button" onclick="setPro(false)" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Switch back to Free (test)</button>';
+                el.innerHTML = '<span class="tag">Pro</span><div class="text-xl font-semibold text-white mt-2">Pro is active</div><div class="text-sm text-slate-400 mb-3">' + n + ' watch' + (n === 1 ? '' : 'es') + ' &middot; unlimited. ' + (IS_NATIVE ? 'Thank you for supporting Watch Drawer.' : 'This is the test build, so no payment was taken.') + '</div>' +
+                    (IS_NATIVE ? '' : '<button type="button" onclick="setPro(false)" class="w-full h-11 rounded-full border border-slate-700 text-slate-200 font-medium text-[15px] active:scale-95 transition-all">Switch back to Free (test)</button>');
             } else {
                 var pct = Math.min(100, Math.round(n / PRO_LIMIT * 100));
                 el.innerHTML = '<span class="tag">Free</span><div class="text-xl font-semibold text-white mt-2">' + n + ' of ' + PRO_LIMIT + ' watches</div><div class="text-sm text-slate-400 mb-2">Unlock Pro for unlimited watches, warranty reminders, location tracker, Google Drive backup, reports, sharing, wear stats and more.</div>' +
                     '<div style="height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:12px"><div style="height:100%;width:' + pct + '%;background:var(--acc);border-radius:999px"></div></div>' +
-                    '<button type="button" onclick="openProModal(\'\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] active:scale-95 transition-all">Unlock Pro (test)</button>';
+                    '<button type="button" onclick="openProModal(\'\')" class="w-full h-11 rounded-full bg-indigo-600 font-medium text-[15px] active:scale-95 transition-all">' + unlockLabel() + '</button>' +
+                    (IS_NATIVE ? '<button type="button" onclick="proCheckPlay(false)" class="w-full h-10 mt-2 rounded-full border border-slate-700 text-slate-300 text-[14px] active:scale-95 transition-all">Restore purchase</button>' : '');
             }
         }
 
