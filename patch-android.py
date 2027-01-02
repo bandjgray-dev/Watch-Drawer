@@ -35,7 +35,7 @@ if 'play-services-auth' not in s:
     s, nd = re.subn(r'dependencies\s*\{', "dependencies {\n    implementation 'com.google.android.gms:play-services-auth:21.2.0'", s, count=1)
     print('Added play-services-auth' if nd else 'WARNING: could not add play-services-auth to build.gradle')
 if 'billing:' not in s:
-    s, nb = re.subn(r'dependencies\s*\{', "dependencies {\n    implementation 'com.android.billingclient:billing:7.1.1'", s, count=1)
+    s, nb = re.subn(r'dependencies\s*\{', "dependencies {\n    implementation 'com.android.billingclient:billing:8.0.0'", s, count=1)
     print('Added play billing' if nb else 'WARNING: could not add billing library to build.gradle')
 open(path, 'w').write(s)
 print('Patched build.gradle, versionCode', run)
@@ -1158,6 +1158,7 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryProductDetailsResult;
 import com.android.billingclient.api.QueryPurchasesParams;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -1222,7 +1223,8 @@ public class ProBillingPlugin extends Plugin implements PurchasesUpdatedListener
             List<QueryProductDetailsParams.Product> pl = new ArrayList<>();
             pl.add(QueryProductDetailsParams.Product.newBuilder().setProductId(PRODUCT).setProductType(BillingClient.ProductType.INAPP).build());
             c.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(pl).build(), new com.android.billingclient.api.ProductDetailsResponseListener() {
-                @Override public void onProductDetailsResponse(BillingResult r, List<ProductDetails> list) {
+                @Override public void onProductDetailsResponse(BillingResult r, QueryProductDetailsResult qr) {
+                    List<ProductDetails> list = qr == null ? null : qr.getProductDetailsList();
                     if (r.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null || list.isEmpty()) { call.reject("product-not-found"); return; }
                     final ProductDetails pd = list.get(0);
                     ProductDetails.OneTimePurchaseOfferDetails od = pd.getOneTimePurchaseOfferDetails();
