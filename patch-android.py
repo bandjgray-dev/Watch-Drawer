@@ -760,6 +760,58 @@ public class DriveBackupPlugin extends Plugin {
         return "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Watch Drawer</title></head><body style=\"font-family:sans-serif;background:#0b0b10;color:#eee;text-align:center;padding:64px 24px\"><h2>" + title + "</h2><p style=\"font-size:17px;color:#bbb\">" + msg + "</p>" + link + "</body></html>";
     }
 
+    private void handleConn(java.net.Socket s, String state, java.util.concurrent.LinkedBlockingQueue<String[]> results) {
+        try {
+            s.setSoTimeout(10000);
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
+            String line = br.readLine();
+            if (line == null || !line.startsWith("GET ")) {
+                reply(s, 404, "");
+                return;
+            }
+            int q = line.indexOf('?');
+            int sp = line.lastIndexOf(" HTTP");
+            if (q < 0 || sp < q) {
+                reply(s, 404, "");
+                return;
+            }
+            String query = line.substring(q + 1, sp);
+            String gotCode = null;
+            String gotErr = null;
+            String gotState = null;
+            for (String part : query.split("&")) {
+                int eq = part.indexOf('=');
+                if (eq < 0) continue;
+                String k = part.substring(0, eq);
+                String v = java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8");
+                if (k.equals("code")) gotCode = v;
+                else if (k.equals("error")) gotErr = v;
+                else if (k.equals("state")) gotState = v;
+            }
+            if (gotState == null || !gotState.equals(state)) {
+                reply(s, 404, "");
+                return;
+            }
+            if (gotCode != null) {
+                reply(s, 200, pageHtml("Signed in", "Tap the button to go back to Watch Drawer.", true));
+                results.offer(new String[] { gotCode, null });
+            } else if (gotErr != null) {
+                reply(s, 200, pageHtml("Sign-in cancelled", "You can go back to Watch Drawer.", true));
+                results.offer(new String[] { null, gotErr });
+            } else {
+                reply(s, 404, "");
+            }
+        } catch (Throwable t) {
+            // an idle or broken connection must never stop the sign-in
+        } finally {
+            try {
+                s.close();
+            } catch (Throwable t) {
+                // ignore
+            }
+        }
+    }
+
     private void interactive(PluginCall call) throws Exception {
         if (busy) {
             call.reject("Google sign-in is already open");
@@ -793,58 +845,37 @@ public class DriveBackupPlugin extends Plugin {
                     }
                 }
             });
-            String code = null;
-            String err = null;
-            while (code == null && err == null) {
-                java.net.Socket s = ss.accept();
-                try {
-                    s.setSoTimeout(10000);
-                    java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(s.getInputStream(), "UTF-8"));
-                    String line = br.readLine();
-                    if (line == null || !line.startsWith("GET ")) {
-                        reply(s, 404, "");
-                        continue;
-                    }
-                    int q = line.indexOf('?');
-                    int sp = line.lastIndexOf(" HTTP");
-                    if (q < 0 || sp < q) {
-                        reply(s, 404, "");
-                        continue;
-                    }
-                    String query = line.substring(q + 1, sp);
-                    String gotCode = null;
-                    String gotErr = null;
-                    String gotState = null;
-                    for (String part : query.split("&")) {
-                        int eq = part.indexOf('=');
-                        if (eq < 0) continue;
-                        String k = part.substring(0, eq);
-                        String v = java.net.URLDecoder.decode(part.substring(eq + 1), "UTF-8");
-                        if (k.equals("code")) gotCode = v;
-                        else if (k.equals("error")) gotErr = v;
-                        else if (k.equals("state")) gotState = v;
-                    }
-                    if (gotState == null || !gotState.equals(state)) {
-                        reply(s, 404, "");
-                        continue;
-                    }
-                    if (gotCode != null) {
-                        code = gotCode;
-                        reply(s, 200, pageHtml("Signed in", "Tap the button to go back to Watch Drawer.", true));
-                    } else if (gotErr != null) {
-                        err = gotErr;
-                        reply(s, 200, pageHtml("Sign-in cancelled", "You can go back to Watch Drawer.", true));
-                    } else {
-                        reply(s, 404, "");
-                    }
-                } finally {
-                    try {
-                        s.close();
-                    } catch (Throwable t) {
-                        // ignore
+            final String fstate = state;
+            final java.net.ServerSocket fss = ss;
+            final java.util.concurrent.LinkedBlockingQueue<String[]> results = new java.util.concurrent.LinkedBlockingQueue<String[]>();
+            Thread acc = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    while (!fss.isClosed()) {
+                        try {
+                            final java.net.Socket sock = fss.accept();
+                            new Thread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    handleConn(sock, fstate, results);
+                                }
+                            }).start();
+                        } catch (Throwable t) {
+                            break;
+                        }
                     }
                 }
+            });
+            acc.setDaemon(true);
+            acc.start();
+            String[] res = results.poll(300, java.util.concurrent.TimeUnit.SECONDS);
+            if (res == null) {
+                mark("failed", "timed out waiting for Google");
+                call.reject("Cancelled (timed out)");
+                return;
             }
+            String code = res[0];
+            String err = res[1];
             mark("got-code", "");
             if (code == null) {
                 mark("failed", "google said: " + err);
