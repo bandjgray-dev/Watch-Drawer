@@ -3029,7 +3029,7 @@
             } catch (e) {
                 hideBusy(); console.error(e);
                 var em = String((e && e.message) || e || '');
-                toast(driveErr(e));
+                if (!/missing-drive-permission/.test(em)) toast(driveErr(e));
             }
             renderDriveBox();
         }
