@@ -711,6 +711,30 @@ public class DriveBackupPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    private void mark(String stage, String err) {
+        try {
+            prefs().edit().putString("stage", stage).putString("err", err == null ? "" : err).apply();
+        } catch (Throwable t) {
+            // ignore
+        }
+    }
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        android.content.SharedPreferences p = prefs();
+        JSObject ret = new JSObject();
+        boolean on = p.getString("rt", "").length() > 0;
+        ret.put("signedIn", on ? "1" : "0");
+        ret.put("email", p.getString("email", ""));
+        ret.put("photo", p.getString("photo", ""));
+        ret.put("name", p.getString("name", ""));
+        String stage = p.getString("stage", "");
+        ret.put("stage", stage);
+        ret.put("err", p.getString("err", ""));
+        if (!on && stage.length() > 0 && !stage.equals("started")) p.edit().putString("stage", "").apply();
+        call.resolve(ret);
+    }
+
     private static String randomUrlSafe(int bytes) {
         byte[] b = new byte[bytes];
         new java.security.SecureRandom().nextBytes(b);
@@ -742,6 +766,7 @@ public class DriveBackupPlugin extends Plugin {
             return;
         }
         busy = true;
+        mark("started", "");
         java.net.ServerSocket ss = null;
         try {
             ss = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"));
@@ -820,7 +845,9 @@ public class DriveBackupPlugin extends Plugin {
                     }
                 }
             }
+            mark("got-code", "");
             if (code == null) {
+                mark("failed", "google said: " + err);
                 call.reject("Cancelled (" + err + ")");
                 return;
             }
@@ -829,6 +856,7 @@ public class DriveBackupPlugin extends Plugin {
             JSONObject tok = new JSONObject(postForm("https://oauth2.googleapis.com/token", body));
             String at = tok.getString("access_token");
             String rt = tok.optString("refresh_token", "");
+            mark("exchanged", "refresh token " + (rt.length() > 0 ? "yes" : "NO") + (CLIENT_SECRET.length() == 0 ? " (secret empty)" : ""));
             String email = "";
             String photo = "";
             String name = "";
@@ -841,6 +869,7 @@ public class DriveBackupPlugin extends Plugin {
             android.content.SharedPreferences.Editor ed = prefs().edit();
             if (rt.length() > 0) ed.putString("rt", rt);
             ed.putString("email", email).putString("photo", photo).putString("name", name).apply();
+            mark("saved", "");
             cachedToken = at;
             cachedExpiry = System.currentTimeMillis() + tok.optLong("expires_in", 3600) * 1000L;
             JSObject ret = new JSObject();
@@ -862,8 +891,10 @@ public class DriveBackupPlugin extends Plugin {
                 }
             });
         } catch (java.net.SocketTimeoutException e) {
+            mark("failed", "timed out");
             call.reject("Cancelled (timed out)");
         } catch (Throwable t) {
+            mark("failed", String.valueOf(t.getMessage()));
             call.reject("Google sign-in failed: " + t.getMessage());
         } finally {
             busy = false;

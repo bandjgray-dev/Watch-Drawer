@@ -2998,6 +2998,21 @@
             if (!r || !r.token) throw new Error('Google did not return access');
             return r.token;
         }
+        async function driveNativeSync() {
+            if (!IS_NATIVE) return;
+            try {
+                var dp = drivePlugin(); if (!dp || !dp.status) return;
+                var r = await dp.status();
+                if (r && r.signedIn === '1') {
+                    try { localStorage.setItem('wv_drive_acct', r.email || 'connected'); if (r.photo) localStorage.setItem('wv_drive_photo', r.photo); if (r.name) localStorage.setItem('wv_drive_name', r.name); } catch (e) {}
+                    renderDriveBox();
+                } else if (r && r.stage && r.stage !== 'started' && r.stage !== 'saved') {
+                    uiDialog('Google sign-in did not finish.\n\nDetails (send these to support):\nstage=' + r.stage + (r.err ? '\n' + r.err : ''), { ok: 'OK' });
+                }
+            } catch (e) {}
+        }
+        setTimeout(driveNativeSync, 2500);
+        document.addEventListener('visibilitychange', function() { if (!document.hidden) setTimeout(driveNativeSync, 3000); });
         async function driveConnect() {
             if (!proGate('Google Drive backup')) return;
             try {
